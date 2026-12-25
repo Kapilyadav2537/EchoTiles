@@ -6,6 +6,7 @@ description: UI contrast, theme quirks, localization parity, and YouTube Music f
 
 - **No hardcoded `Colors.white` / `Colors.white70` for readable text** on theme backgrounds (breaks `Studio Light` `#F4F6FA`). Always use `theme.textPrimary`, `theme.textSecondary`, or `theme.textMuted`.
 - **ARB key parity:** Every user-facing string must exist in **both** `lib/l10n/app_en.arb` and `lib/l10n/app_it.arb`. Regenerate with `flutter gen-l10n`.
+- **Never call `AppLocalizations.of(context)` inside `initState()`** (crashes immediately with `dependOnInheritedWidgetOfExactType` before mount!). Defer localized initialization to `didChangeDependencies()` / post-frame callback.
 - **Genuine-song filter (`ytmusic_service.dart`):**
   - Never use broad substrings like `trump` that false-positive words like `"Trumpet"` (use `\bdonald\s+trump\b`).
   - Keep songs-only discovery (no Videos toggle, no `Top Hits` chip).

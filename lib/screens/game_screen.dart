@@ -153,7 +153,8 @@ class _GameScreenState extends State<GameScreen>
   int _failedLane = -1;
 
   bool _songAudioFinished = false;
-  bool _isPreparing = false;
+  bool _isPreparing = true;
+  bool _didStartPrepare = false;
   String? _prepareError;
   String? _localAudioPath;
   YtmStreamInfo? _resolvedStream;
@@ -198,7 +199,19 @@ class _GameScreenState extends State<GameScreen>
     _ticker = createTicker(_onTick);
     _monotonic.start();
     _listenAudio();
-    _prepareGame();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didStartPrepare) {
+      _didStartPrepare = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _prepareGame();
+        }
+      });
+    }
   }
 
   void _seedAmbientPieces() {

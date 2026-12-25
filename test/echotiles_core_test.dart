@@ -4,6 +4,7 @@ import 'package:echotiles/l10n/app_localizations.dart';
 import 'package:echotiles/models/app_theme.dart';
 import 'package:echotiles/models/game_models.dart';
 import 'package:echotiles/screens/calibration_screen.dart';
+import 'package:echotiles/screens/game_screen.dart';
 import 'package:echotiles/screens/how_to_play_screen.dart';
 import 'package:echotiles/services/background_song_service.dart';
 import 'package:echotiles/services/beat_map_service.dart';
@@ -582,6 +583,30 @@ void main() {
       await tester.pump();
       expect(find.text('TAP ON BEAT'), findsOneWidget);
       expect(find.textContaining('Bluetooth'), findsOneWidget);
+    });
+
+    testWidgets('GameScreen mounts without initState Localizations crash',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService.init();
+      const song = SongItem(
+        id: 'mount_test',
+        title: 'Test Track',
+        artist: 'Tester',
+        assetAudio: '',
+        bpm: 120,
+        notesCount: 100,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppThemes.cyberpunk.toMaterialTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const GameScreen(song: song, appTheme: AppThemes.cyberpunk),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
   });
 }
