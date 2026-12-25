@@ -30,4 +30,8 @@ class SongCatalog {
     }
     return null;
   }
+
+  static bool isSaved(String id) {
+    return StorageService.hasCustomSong(id);
+  }
 }
