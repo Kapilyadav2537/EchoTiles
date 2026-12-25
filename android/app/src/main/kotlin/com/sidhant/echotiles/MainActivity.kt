@@ -15,7 +15,7 @@ class MainActivity : FlutterActivity() {
     private val audioChannelName = "com.sidhant.echotiles/rhythm_audio"
     private val bgChannelName = "com.sidhant.echotiles/background_service"
     private val analyzerExecutor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "EchoTilesMirAnalyzer").apply { priority = Thread.NORM_PRIORITY - 1 }
+        Thread(r, "EchoTilesMirAnalyzer").apply { priority = Thread.NORM_PRIORITY }
     }
     private val audioExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "EchoTilesAudioPrep").apply { priority = Thread.NORM_PRIORITY + 1 }
@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
                             val data = AudioMirEngine.analyzeAudioFile(this@MainActivity, path)
                             mainHandler.post { result.success(data) }
                         } catch (e: Exception) {
+                            android.util.Log.e("EchoTilesMIR", "analyzeAudio failed for $path", e)
                             mainHandler.post {
                                 result.error(
                                     "ANALYZE_FAILED",

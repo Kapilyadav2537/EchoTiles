@@ -376,36 +376,22 @@ class _GameScreenState extends State<GameScreen>
       _bgJobListener = listener;
       BackgroundSongService.instance.jobs.addListener(listener);
 
-      // 1. Run download + MIR v4 beat analysis through the app-wide queue
+      // 1. Run download + MIR v5 beat analysis through the app-wide queue
       //    so switching back or browsing never cancels progress!
-      try {
-        localPath = await BackgroundSongService.instance.ensurePrepared(
-          widget.song,
-          savePermanent: false,
-          forceRefresh: forceStreamRefresh,
-        );
-      } catch (_) {
-        if (widget.song.isOnline) {
-          // Fallback to direct streaming if caching failed.
-          final info = await YtMusicService.instance.resolveAudioStream(
-            widget.song.videoId!,
-            forceRefresh: forceStreamRefresh,
-          );
-          _resolvedStream = info;
-          playPath = info.url;
-          mimeType = info.mimeType;
-          durationSec = info.durationSeconds ?? durationSec;
-        } else {
-          rethrow;
-        }
-      }
+      //    (Do not fall back to MediaPlayer UrlSource — YouTube CDN drops it with -1005.)
+      localPath = await BackgroundSongService.instance.ensurePrepared(
+        widget.song,
+        savePermanent: false,
+        forceRefresh: forceStreamRefresh,
+      );
       _detachBgJobListener();
       if (!mounted || gen != _loadGeneration) return;
 
-      if (localPath != null && localPath.isNotEmpty) {
-        playPath = localPath;
-        mimeType = localPath.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
+      if (localPath == null || localPath.isEmpty) {
+        throw const YtmException('Could not download this song.');
       }
+      playPath = localPath;
+      mimeType = localPath.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
 
       _localAudioPath = localPath;
       if (durationSec != null && durationSec > 0) {
@@ -424,7 +410,7 @@ class _GameScreenState extends State<GameScreen>
       // Both prepare() and cached getBeatMap() run instantaneously on separate
       // Kotlin threads — reuse in-memory beat map so MIR never runs twice!
       final prepareFuture = AudioService.instance.prepareSong(
-        playPath ?? widget.song.assetAudio,
+        playPath,
         mimeType: mimeType,
       );
       final cachedMem = BeatMapService.instance.getMemoryBeatMap(widget.song.id);
