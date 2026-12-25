@@ -1,0 +1,377 @@
+import 'package:echotiles/models/app_theme.dart';
+import 'package:echotiles/models/game_models.dart';
+import 'package:echotiles/services/beat_map_service.dart';
+import 'package:echotiles/services/storage_service.dart';
+import 'package:echotiles/services/ytmusic_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  group('YtMusicService genuine-song filter', () {
+    test('rejects playlists, mixes, edits, parodies, covers, clips, and non-ATV', () {
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'EDM HEAVY BASS MUSIC 2027 | LOVE HEARTBEAT | BEST BASS TECHNO DJ MIX (SUPER BASS BOOSTED)',
+          durationSeconds: 2173,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'blinding lights (Best Part)',
+          durationSeconds: 97,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'blinding lights',
+          album: 'late night lofi study 2024 instrumental popular songs',
+          durationSeconds: 139,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Blinding Lights - Trump',
+          durationSeconds: 190,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Ultimate Latino DJ Party Mix 2026 Reggaeton, EDM Dance Hits & Nonstop Club Anthems',
+          durationSeconds: 9494,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Blinding Lights (Slowed + Reverb)',
+          durationSeconds: 225,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Normal Title',
+          durationSeconds: 200,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_UGC',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Short Clip',
+          durationSeconds: 45,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'EDM DROP TRANCE MEGA',
+          durationSeconds: 180,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isTrue,
+      );
+    });
+
+    test('accepts genuine released single songs', () {
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Blinding Lights',
+          album: 'After Hours',
+          artist: 'The Weeknd',
+          durationSeconds: 202,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Starboy (feat. Daft Punk)',
+          album: 'Starboy',
+          artist: 'The Weeknd',
+          durationSeconds: 230,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Tuesday (feat. Danelle Sandoval)',
+          album: 'Tuesday',
+          artist: 'Burak Yeter',
+          durationSeconds: 242,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Kesariya (From "Brahmastra")',
+          album: 'Brahmastra',
+          artist: 'Arijit Singh',
+          durationSeconds: 268,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Laung Gawacha',
+          album: 'Bass Rani',
+          artist: 'Nucleya',
+          durationSeconds: 214,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('BeatMapService v4 modes & DJ drop detection', () {
+    test('easy/normal/hard/insane progressively layer song instruments & density', () {
+      final service = BeatMapService.instance;
+      final map = service.generateGridBeatMap(
+        songId: 'mode_track',
+        durationMs: 90000,
+        bpm: 128,
+      );
+
+      final easy = service.buildDetailedChart(map, SongDifficulty.easy);
+      final normal = service.buildDetailedChart(map, SongDifficulty.normal);
+      final hard = service.buildDetailedChart(map, SongDifficulty.hard);
+      final insane = service.buildDetailedChart(map, SongDifficulty.insane);
+
+      // EASY has zero holds and zero hi-hat clutter!
+      expect(easy.tiles.where((t) => t.isLong), isEmpty);
+      expect(easy.instrumentCounts[InstrumentType.hihat], 0);
+
+      // Density grows strictly across modes.
+      expect(normal.tiles.length, greaterThanOrEqualTo(easy.tiles.length));
+      expect(hard.tiles.length, greaterThanOrEqualTo(normal.tiles.length));
+      expect(insane.tiles.length, greaterThanOrEqualTo(hard.tiles.length));
+
+      for (final chart in [easy, normal, hard, insane]) {
+        final laneBusy = List<int>.filled(4, -1000);
+        int prevTime = -1;
+        for (final tile in chart.tiles) {
+          expect(tile.lane, inInclusiveRange(0, 3));
+          expect(tile.targetTimeMs, greaterThanOrEqualTo(prevTime));
+          expect(tile.targetTimeMs, greaterThanOrEqualTo(laneBusy[tile.lane]));
+          laneBusy[tile.lane] = tile.endTimeMs;
+          prevTime = tile.targetTimeMs;
+        }
+      }
+    });
+
+    test('detects DJ drops & buildup tension directly from bass energy curve', () {
+      // Quiet buildup for first half, sharp bass drop halfway through.
+      final bassCurve = List<double>.generate(40, (i) => i < 16 ? 0.25 : 0.90);
+      final map = BeatMapData(
+        schemaVersion: BeatMapData.currentSchemaVersion,
+        songId: 'drop_test',
+        durationMs: 40000,
+        bpm: 128,
+        tempoConfidence: 0.9,
+        isAnalyzed: true,
+        beatsMs: const [500, 1000, 1500, 2000],
+        onsetsMs: const [500, 1000, 1500, 2000],
+        strengths: const [0.8, 0.8, 0.8, 0.8],
+        bands: const [0, 1, 2, 0],
+        centroids: const [0.2, 0.5, 0.8, 0.2],
+        sustains: const [0.1, 0.1, 0.1, 0.1],
+        energyCurve: bassCurve,
+        lowEnergy: bassCurve,
+        midEnergy: bassCurve,
+        highEnergy: bassCurve,
+      );
+
+      final drops = map.computeDropTimesMs();
+      expect(drops, isNotEmpty);
+      final dropMs = drops.first;
+      expect(dropMs, inInclusiveRange(15000, 18000));
+      expect(map.buildupIntensityAt(dropMs - 600, drops), greaterThan(0.5));
+      expect(map.dropIntensityAt(dropMs + 200, drops), greaterThan(0.8));
+    });
+
+    test('maps melody spectral centroid contour left-to-right and detects downbeats', () {
+      final service = BeatMapService.instance;
+      const map = BeatMapData(
+        schemaVersion: BeatMapData.currentSchemaVersion,
+        songId: 'contour_test',
+        durationMs: 12000,
+        bpm: 120,
+        tempoConfidence: 0.9,
+        downbeatPhase: 1,
+        isAnalyzed: true,
+        beatsMs: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+        onsetsMs: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+        strengths: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9],
+        bands: [2, 2, 2, 2, 0, 1, 3, 2],
+        centroids: [0.05, 0.35, 0.65, 0.95, 0.1, 0.6, 0.9, 0.8],
+        sustains: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
+        energyCurve: [0.8, 0.8, 0.8, 0.8],
+        lowEnergy: [0.2, 0.9, 0.3, 0.8],
+        midEnergy: [0.5, 0.6, 0.7, 0.8],
+        highEnergy: [0.1, 0.4, 0.9, 0.5],
+      );
+
+      final detailed = service.buildDetailedChart(map, SongDifficulty.hard);
+      expect(detailed.gridLines.length, 8);
+      expect(detailed.gridLines[1].isDownbeat, isTrue);
+      expect(detailed.gridLines[5].isDownbeat, isTrue);
+      expect(detailed.gridLines[0].isDownbeat, isFalse);
+
+      // Smooth linear interpolation of live 3-band energy curves
+      expect(map.lowEnergyAt(2000), closeTo(0.45, 0.25));
+      expect(map.highEnergyAt(8000), closeTo(0.9, 0.25));
+
+      final melodyLanes = detailed.tiles
+          .where((t) =>
+              t.targetTimeMs <= 2050 && t.instrument == InstrumentType.melody)
+          .map((t) => t.lane)
+          .toList();
+      expect(melodyLanes, containsAllInOrder([0, 1, 2, 3]));
+      expect(detailed.instrumentCounts[InstrumentType.kick], greaterThanOrEqualTo(1));
+    });
+
+    test('v4 BeatMapData round-trips JSON cleanly with 3-band energy streams', () {
+      const original = BeatMapData(
+        schemaVersion: BeatMapData.currentSchemaVersion,
+        songId: 'json_v4',
+        durationMs: 180000,
+        bpm: 128.4,
+        tempoConfidence: 0.87,
+        downbeatPhase: 2,
+        isAnalyzed: true,
+        beatsMs: [400, 867, 1334],
+        onsetsMs: [400, 633, 867],
+        strengths: [0.95, 0.45, 0.82],
+        bands: [0, 3, 1],
+        centroids: [0.12, 0.88, 0.55],
+        sustains: [0.1, 0.05, 0.62],
+        energyCurve: [0.4, 0.8, 0.6],
+        lowEnergy: [0.9, 0.5, 0.7],
+        midEnergy: [0.3, 0.8, 0.5],
+        highEnergy: [0.2, 0.6, 0.9],
+      );
+      final parsed = BeatMapData.fromJson(original.toJson());
+      expect(parsed.schemaVersion, 4);
+      expect(parsed.bpm, closeTo(128.4, 0.01));
+      expect(parsed.downbeatPhase, 2);
+      expect(parsed.lowEnergy, [0.9, 0.5, 0.7]);
+      expect(parsed.midEnergy, [0.3, 0.8, 0.5]);
+      expect(parsed.highEnergy, [0.2, 0.6, 0.9]);
+    });
+  });
+
+  group('StorageService per-mode records', () {
+    test('records independent scores, stars, accuracy & combo per mode', () async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService.init();
+
+      expect(StorageService.getDifficulty('song_a'), SongDifficulty.normal);
+      await StorageService.setDifficulty('song_a', SongDifficulty.insane);
+      expect(StorageService.getDifficulty('song_a'), SongDifficulty.insane);
+
+      final recEasy = await StorageService.setModeHighScore(
+        'song_a',
+        SongDifficulty.easy,
+        4200,
+      );
+      final recInsane = await StorageService.setModeHighScore(
+        'song_a',
+        SongDifficulty.insane,
+        9800,
+      );
+      final recEasyLower = await StorageService.setModeHighScore(
+        'song_a',
+        SongDifficulty.easy,
+        3000,
+      );
+
+      expect(recEasy, isTrue);
+      expect(recInsane, isTrue);
+      expect(recEasyLower, isFalse);
+
+      expect(StorageService.getModeHighScore('song_a', SongDifficulty.easy), 4200);
+      expect(StorageService.getModeHighScore('song_a', SongDifficulty.hard), 0);
+      expect(StorageService.getModeHighScore('song_a', SongDifficulty.insane), 9800);
+      expect(StorageService.getHighScore('song_a'), 9800);
+
+      await StorageService.setModeStars('song_a', SongDifficulty.easy, 3);
+      await StorageService.setModeStars('song_a', SongDifficulty.insane, 1);
+      await StorageService.setModeBestAccuracy('song_a', SongDifficulty.easy, 96);
+      await StorageService.setModeBestCombo('song_a', SongDifficulty.insane, 74);
+
+      expect(StorageService.getModeStars('song_a', SongDifficulty.easy), 3);
+      expect(StorageService.getModeStars('song_a', SongDifficulty.insane), 1);
+      expect(StorageService.getModeBestAccuracy('song_a', SongDifficulty.easy), 96);
+      expect(StorageService.getModeBestCombo('song_a', SongDifficulty.insane), 74);
+
+      await StorageService.resetHighScores();
+      expect(StorageService.getModeHighScore('song_a', SongDifficulty.easy), 0);
+      expect(StorageService.getModeHighScore('song_a', SongDifficulty.insane), 0);
+    });
+  });
+
+  group('AppThemes and quirks', () {
+    test('provides 8 themes each with a unique quirk', () {
+      expect(AppThemes.all.length, 8);
+      final quirks = AppThemes.all.map((t) => t.quirk).toSet();
+      expect(quirks.length, 8);
+    });
+
+    test('migrates legacy theme names cleanly', () {
+      expect(AppThemes.fromName('dark').id, AppThemeId.cyberpunk);
+      expect(AppThemes.fromName('forest').id, AppThemeId.aurora);
+      expect(AppThemes.fromName('ocean').id, AppThemeId.synthwave);
+      expect(AppThemes.fromName('sunset').id, AppThemeId.crimson);
+      expect(AppThemes.fromName('amoled').id, AppThemeId.amoled);
+      expect(AppThemes.fromName('clean').id, AppThemeId.clean);
+    });
+  });
+
+  group('SongItem serialization', () {
+    test('preserves backward compatibility and online fields', () {
+      final legacy = SongItem.fromJson({
+        'id': 'custom_1',
+        'title': 'Legacy',
+        'artist': 'Custom',
+        'assetAudio': '/tmp/song.mp3',
+        'bpm': 120,
+        'notesCount': 200,
+      });
+      expect(legacy.isOnline, isFalse);
+      expect(legacy.videoId, isNull);
+
+      final online = SongItem(
+        id: 'ytm_abc123',
+        title: 'Online Song',
+        artist: 'Artist',
+        assetAudio: '',
+        bpm: 124,
+        notesCount: 300,
+        videoId: 'abc123',
+        thumbnailUrl: 'https://example.com/art.jpg',
+        durationSeconds: 202,
+        album: 'Single',
+      );
+      final roundTrip = SongItem.fromJson(online.toJson());
+      expect(roundTrip.isOnline, isTrue);
+      expect(roundTrip.videoId, 'abc123');
+      expect(roundTrip.formattedDuration, '3:22');
+      expect(roundTrip.album, 'Single');
+    });
+  });
+}
