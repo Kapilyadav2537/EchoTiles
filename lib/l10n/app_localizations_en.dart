@@ -452,4 +452,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearUsageLog => 'Clear local usage log';
+
+  @override
+  String modeBestBanner(String mode) {
+    return 'BEST • $mode';
+  }
+
+  @override
+  String get noRecordYet => 'No score yet';
 }

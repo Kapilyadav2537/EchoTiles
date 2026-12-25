@@ -904,6 +904,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear local usage log'**
   String get clearUsageLog;
+
+  /// No description provided for @modeBestBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'BEST • {mode}'**
+  String modeBestBanner(String mode);
+
+  /// No description provided for @noRecordYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No score yet'**
+  String get noRecordYet;
 }
 
 class _AppLocalizationsDelegate

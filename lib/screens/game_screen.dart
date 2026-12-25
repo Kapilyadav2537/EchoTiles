@@ -1859,7 +1859,9 @@ class _GameScreenState extends State<GameScreen>
                     color: Color(_mode.colorValue),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                _buildSelectedModeBestBanner(theme, l10n),
+                const SizedBox(height: 12),
                 ElevatedButton.icon(
                   onPressed: () {
                     Haptics.select();
@@ -1888,6 +1890,89 @@ class _GameScreenState extends State<GameScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedModeBestBanner(
+    AppThemeData theme,
+    AppLocalizations l10n,
+  ) {
+    final modeColor = Color(_mode.colorValue);
+    final bestScore = StorageService.getModeHighScore(widget.song.id, _mode);
+    final bestStars = StorageService.getModeStars(widget.song.id, _mode);
+    final bestAcc = StorageService.getModeBestAccuracy(widget.song.id, _mode);
+    final bestCombo = StorageService.getModeBestCombo(widget.song.id, _mode);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: modeColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: modeColor.withValues(alpha: 0.55),
+          width: 1.3,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.emoji_events_rounded, color: modeColor, size: 24),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.modeBestBanner(_mode.label),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.9,
+                    color: modeColor,
+                  ),
+                ),
+                Text(
+                  bestScore > 0 ? '$bestScore' : l10n.noRecordYet,
+                  style: TextStyle(
+                    fontFamily: 'Fredoka',
+                    fontSize: bestScore > 0 ? 20 : 13.5,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    color: bestScore > 0 ? theme.textPrimary : theme.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (bestScore > 0)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(3, (i) {
+                    final active = i < bestStars;
+                    return Icon(
+                      active ? Icons.star_rounded : Icons.star_outline_rounded,
+                      size: 14,
+                      color: active ? const Color(0xFFFFB800) : theme.border,
+                    );
+                  }),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$bestAcc% • ${bestCombo}x',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }

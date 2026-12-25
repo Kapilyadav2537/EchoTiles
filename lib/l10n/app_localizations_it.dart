@@ -454,4 +454,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get clearUsageLog => 'Svuota log utilizzo locale';
+
+  @override
+  String modeBestBanner(String mode) {
+    return 'RECORD • $mode';
+  }
+
+  @override
+  String get noRecordYet => 'Nessun punteggio';
 }

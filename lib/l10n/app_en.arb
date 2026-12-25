@@ -220,5 +220,14 @@
       }
     }
   },
-  "clearUsageLog": "Clear local usage log"
+  "clearUsageLog": "Clear local usage log",
+  "modeBestBanner": "BEST • {mode}",
+  "@modeBestBanner": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "noRecordYet": "No score yet"
 }

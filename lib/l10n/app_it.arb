@@ -220,5 +220,14 @@
       }
     }
   },
-  "clearUsageLog": "Svuota log utilizzo locale"
+  "clearUsageLog": "Svuota log utilizzo locale",
+  "modeBestBanner": "RECORD • {mode}",
+  "@modeBestBanner": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "noRecordYet": "Nessun punteggio"
 }
