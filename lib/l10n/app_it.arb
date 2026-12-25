@@ -37,12 +37,14 @@
   "resetScoresTitle": "Azzerare i record?",
   "resetScoresMessage": "Vuoi davvero azzerare tutti i record e le stelle salvate?",
   "reset": "AZZERA",
-  "themeNameClean": "Chiaro",
-  "themeNameDark": "Scuro",
-  "themeNameAmoled": "AMOLED Scuro",
-  "themeNameForest": "Foresta",
-  "themeNameOcean": "Oceano",
-  "themeNameSunset": "Tramonto",
+  "themeNameClean": "Studio Chiaro",
+  "themeNameAmoled": "AMOLED Prism",
+  "themeNameCyberpunk": "Neon Cyber",
+  "themeNameSynthwave": "Synthwave",
+  "themeNameRetroArcade": "8-Bit Arcade",
+  "themeNameAurora": "Aurora",
+  "themeNameCrimson": "Magma Pulse",
+  "themeNameSakura": "Sakura Bloom",
   "paused": "PAUSA",
   "resume": "RIPRENDI",
   "home": "HOME",
@@ -86,5 +88,94 @@
   "chargingCombo": "COMBO IN CARICA",
   "missTriggerTitle": "ERRORE FATALE",
   "missTriggerText": "Toccare spazi vuoti o lasciare cadere i tile senza toccarli termina subito la partita.",
-  "gotItLetsPlay": "CHIARO, GIOCHIAMO!"
+  "gotItLetsPlay": "CHIARO, GIOCHIAMO!",
+  "onlineSearch": "Cerca brani online",
+  "searchSongsTitle": "SCOPRI",
+  "searchHint": "Cerca un brano o un artista...",
+  "searchPromptHint": "Cerca un brano o un artista, o tocca un genere qui sopra.",
+  "recentlyPlayed": "RIPRODOTTI DI RECENTE",
+  "cachedBadge": "IN CACHE",
+  "offlineBadge": "OFFLINE",
+  "clearRecent": "Svuota",
+  "loadMore": "Carica altri",
+  "searchErrorTitle": "IMPOSSIBILE CARICARE",
+  "searchEmptyTitle": "NESSUN RISULTATO",
+  "searchEmptyHint": "Prova con un altro titolo o artista.",
+  "retry": "RIPROVA",
+  "saveToLibrary": "Salva nella libreria",
+  "savedToLibrary": "Salvato nella libreria",
+  "removedFromLibrary": "Rimosso dalla libreria",
+  "liveNotSupported": "I live stream non sono supportati in Echo Tiles.",
+  "liveBadge": "LIVE",
+  "loadingAudio": "CARICAMENTO AUDIO...",
+  "streamErrorTitle": "AUDIO NON DISPONIBILE",
+  "streamErrorHint": "Impossibile riprodurre questo brano. Controlla la connessione e riprova.",
+  "beatSyncedBadge": "A RITMO",
+  "accuracy": "Precisione",
+  "speedUpNotice": "VELOCITÀ: {prev}x → {next}x",
+  "@speedUpNotice": {
+    "placeholders": {
+      "prev": {
+        "type": "int"
+      },
+      "next": {
+        "type": "int"
+      }
+    }
+  },
+  "resetSpeedTo1x": "Reimposta velocità a 1x",
+  "difficultyLabel": "Difficoltà",
+  "downloadSong": "Scarica offline",
+  "downloaded": "Scaricato offline",
+  "downloadFailed": "Download fallito",
+  "syncSection": "SINCRONIA AUDIO",
+  "audioOffsetLabel": "Offset Tocco / Audio",
+  "audioOffsetHint": "Aumenta se l'audio arriva in ritardo (es. Bluetooth).",
+  "preparingAudio": "PREPARAZIONE AUDIO...",
+  "fetchingSong": "CARICAMENTO BRANO PER IL RITMO...",
+  "loadingCachedBeats": "CARICAMENTO MAPPA RITMO...",
+  "analyzingBeats": "ANALISI RITMO E STRUMENTI...",
+  "newModeRecord": "NUOVO RECORD {mode}!",
+  "@newModeRecord": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "autoSyncLabel": "Auto-sincronia {delta}ms",
+  "@autoSyncLabel": {
+    "placeholders": {
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "hintEarly": "PRESTO",
+  "hintLate": "TARDI",
+  "dropsCount": "{count} DROP",
+  "@dropsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCountLabel": "{count} NOTE",
+  "@notesCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speedBadgeLabel": "VELOCITÀ {speed}x",
+  "@speedBadgeLabel": {
+    "placeholders": {
+      "speed": {
+        "type": "int"
+      }
+    }
+  },
+  "overdriveLabel": "OVERDRIVE 2x"
 }

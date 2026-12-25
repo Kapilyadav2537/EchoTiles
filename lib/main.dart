@@ -1,5 +1,6 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
+    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -7,11 +8,13 @@ import 'l10n/app_localizations.dart';
 import 'models/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'services/audio_service.dart';
+import 'services/download_service.dart';
 import 'services/storage_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await StorageService.init();
+  await DownloadService.instance.init();
   await AudioService.instance.init();
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

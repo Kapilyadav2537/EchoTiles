@@ -230,7 +230,7 @@ class _SingleTileVisual extends StatelessWidget {
               bottom: 30,
               child: Container(
                 height: 2,
-                color: Colors.white.withValues(alpha: 0.4),
+                color: theme.textPrimary.withValues(alpha: 0.35),
               ),
             ),
             Positioned(
@@ -244,7 +244,7 @@ class _SingleTileVisual extends StatelessWidget {
                     fontSize: 8.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
-                    color: Colors.white.withValues(alpha: 0.35),
+                    color: theme.textMuted.withValues(alpha: 0.75),
                   ),
                 ),
               ),
@@ -341,7 +341,7 @@ class _HoldTileVisual extends StatelessWidget {
               bottom: 26,
               child: Container(
                 height: 2,
-                color: Colors.white.withValues(alpha: 0.4),
+                color: theme.textPrimary.withValues(alpha: 0.35),
               ),
             ),
             Positioned(
@@ -511,10 +511,10 @@ class _MistakeVisual extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   AppLocalizations.of(context).missTriggerText,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white70,
+                    color: theme.textSecondary,
                     height: 1.3,
                   ),
                 ),

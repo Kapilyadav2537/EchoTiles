@@ -24,6 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _hapticEnabled;
   late bool _allowMistakes;
   late bool _fastSpeed;
+  late int _audioOffsetMs;
   late AppThemeData _theme;
   late String? _localeCode;
 
@@ -33,6 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _hapticEnabled = StorageService.getHapticEnabled();
     _allowMistakes = StorageService.getAllowMistakes();
     _fastSpeed = StorageService.getFastSpeed();
+    _audioOffsetMs = StorageService.getAudioOffsetMs();
     _theme = widget.appTheme;
     _localeCode = StorageService.getLocaleCode();
   }
@@ -47,18 +49,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _themeName(AppThemeId id, AppLocalizations l10n) {
     switch (id) {
-      case AppThemeId.clean:
-        return l10n.themeNameClean;
-      case AppThemeId.dark:
-        return l10n.themeNameDark;
+      case AppThemeId.cyberpunk:
+        return l10n.themeNameCyberpunk;
+      case AppThemeId.synthwave:
+        return l10n.themeNameSynthwave;
+      case AppThemeId.retroArcade:
+        return l10n.themeNameRetroArcade;
+      case AppThemeId.aurora:
+        return l10n.themeNameAurora;
+      case AppThemeId.crimson:
+        return l10n.themeNameCrimson;
+      case AppThemeId.sakura:
+        return l10n.themeNameSakura;
       case AppThemeId.amoled:
         return l10n.themeNameAmoled;
-      case AppThemeId.forest:
-        return l10n.themeNameForest;
-      case AppThemeId.ocean:
-        return l10n.themeNameOcean;
-      case AppThemeId.sunset:
-        return l10n.themeNameSunset;
+      case AppThemeId.clean:
+        return l10n.themeNameClean;
     }
   }
 
@@ -200,6 +206,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 8),
               child: Text(
+                l10n.syncSection,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                  color: theme.textMuted,
+                ),
+              ),
+            ),
+            Material(
+              color: theme.cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: theme.border, width: 1.8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.audioOffsetLabel,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            Haptics.select();
+                            setState(() => _audioOffsetMs = 0);
+                            StorageService.setAudioOffsetMs(0);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.playBg.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${_audioOffsetMs >= 0 ? '+' : ''}${_audioOffsetMs}ms',
+                              style: TextStyle(
+                                color: theme.playBg,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.audioOffsetHint,
+                      style: TextStyle(
+                        color: theme.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Slider(
+                      value: _audioOffsetMs.toDouble(),
+                      min: -150,
+                      max: 150,
+                      divisions: 60,
+                      activeColor: theme.playBg,
+                      inactiveColor: theme.surfaceVariant,
+                      onChanged: (v) {
+                        final rounded = v.round();
+                        setState(() => _audioOffsetMs = rounded);
+                        StorageService.setAudioOffsetMs(rounded);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
                 l10n.themeSection,
                 style: TextStyle(
                   fontSize: 13,
@@ -223,17 +318,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   return Column(
                     children: [
                       ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 4,
+                        ),
+                        leading: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [t.tileColor, t.tileSecondaryColor],
+                            ),
+                            border: Border.all(
+                              color: isSelected
+                                  ? t.borderStrong
+                                  : theme.border.withValues(alpha: 0.4),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              t.emoji,
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ),
+                        ),
                         title: Text(
                           _themeName(t.id, l10n),
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 16,
+                            fontSize: 15,
                             color: theme.textPrimary,
                           ),
                         ),
+                        subtitle: Text(
+                          t.quirkLabel,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11.5,
+                            color: theme.textMuted,
+                          ),
+                        ),
                         trailing: isSelected
-                            ? Icon(Icons.check_circle_rounded, color: theme.switchActiveColor, size: 24)
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: theme.switchActiveColor,
+                                size: 24,
+                              )
                             : null,
                         onTap: () {
                           Haptics.select();
@@ -245,7 +379,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       ),
                       if (!isLast)
-                        Divider(height: 1, indent: 20, endIndent: 20, color: theme.border.withValues(alpha: 0.3)),
+                        Divider(
+                          height: 1,
+                          indent: 20,
+                          endIndent: 20,
+                          color: theme.border.withValues(alpha: 0.3),
+                        ),
                     ],
                   );
                 }).toList(),

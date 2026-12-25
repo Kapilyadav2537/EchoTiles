@@ -66,7 +66,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allowMistakes => 'Allow Mistakes';
 
   @override
-  String get speedSection => 'Starting SPEED';
+  String get speedSection => 'STARTING SPEED';
 
   @override
   String get speedNormal => 'Normal';
@@ -103,22 +103,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reset => 'RESET';
 
   @override
-  String get themeNameClean => 'Clean';
+  String get themeNameClean => 'Studio Light';
 
   @override
-  String get themeNameDark => 'Dark';
+  String get themeNameAmoled => 'AMOLED Prism';
 
   @override
-  String get themeNameAmoled => 'AMOLED Dark';
+  String get themeNameCyberpunk => 'Neon Cyber';
 
   @override
-  String get themeNameForest => 'Forest';
+  String get themeNameSynthwave => 'Synthwave';
 
   @override
-  String get themeNameOcean => 'Ocean';
+  String get themeNameRetroArcade => '8-Bit Arcade';
 
   @override
-  String get themeNameSunset => 'Sunset';
+  String get themeNameAurora => 'Aurora';
+
+  @override
+  String get themeNameCrimson => 'Magma Pulse';
+
+  @override
+  String get themeNameSakura => 'Sakura Bloom';
 
   @override
   String get paused => 'PAUSED';
@@ -243,4 +249,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gotItLetsPlay => 'GOT IT, LET\'S PLAY!';
+
+  @override
+  String get onlineSearch => 'Search Online Songs';
+
+  @override
+  String get searchSongsTitle => 'DISCOVER';
+
+  @override
+  String get searchHint => 'Search any song or artist...';
+
+  @override
+  String get searchPromptHint =>
+      'Search a song or artist, or tap a genre above.';
+
+  @override
+  String get recentlyPlayed => 'RECENTLY PLAYED';
+
+  @override
+  String get cachedBadge => 'CACHED';
+
+  @override
+  String get offlineBadge => 'OFFLINE';
+
+  @override
+  String get clearRecent => 'Clear';
+
+  @override
+  String get loadMore => 'Load more';
+
+  @override
+  String get searchErrorTitle => 'COULDN\'T LOAD SONGS';
+
+  @override
+  String get searchEmptyTitle => 'NO MATCHES FOUND';
+
+  @override
+  String get searchEmptyHint => 'Try a different song title or artist name.';
+
+  @override
+  String get retry => 'RETRY';
+
+  @override
+  String get saveToLibrary => 'Save to library';
+
+  @override
+  String get savedToLibrary => 'Saved to library';
+
+  @override
+  String get removedFromLibrary => 'Removed from library';
+
+  @override
+  String get liveNotSupported => 'Live streams cannot be played in Echo Tiles.';
+
+  @override
+  String get liveBadge => 'LIVE';
+
+  @override
+  String get loadingAudio => 'LOADING AUDIO...';
+
+  @override
+  String get streamErrorTitle => 'AUDIO UNAVAILABLE';
+
+  @override
+  String get streamErrorHint =>
+      'Could not stream this song. Check your connection and try again.';
+
+  @override
+  String get beatSyncedBadge => 'BEAT-SYNCED';
+
+  @override
+  String get accuracy => 'Accuracy';
+
+  @override
+  String speedUpNotice(int prev, int next) {
+    return 'SPEED UP: ${prev}x → ${next}x';
+  }
+
+  @override
+  String get resetSpeedTo1x => 'Reset speed to 1x';
+
+  @override
+  String get difficultyLabel => 'Difficulty';
+
+  @override
+  String get downloadSong => 'Download for offline play';
+
+  @override
+  String get downloaded => 'Downloaded offline';
+
+  @override
+  String get downloadFailed => 'Download failed';
+
+  @override
+  String get syncSection => 'AUDIO SYNC';
+
+  @override
+  String get audioOffsetLabel => 'Touch / Audio Offset';
+
+  @override
+  String get audioOffsetHint =>
+      'Shift positive if audio plays late (e.g. Bluetooth).';
+
+  @override
+  String get preparingAudio => 'PREPARING AUDIO...';
+
+  @override
+  String get fetchingSong => 'FETCHING SONG FOR BEAT SYNC...';
+
+  @override
+  String get loadingCachedBeats => 'LOADING CACHED BEAT MAP...';
+
+  @override
+  String get analyzingBeats => 'ANALYZING BEATS & INSTRUMENTS...';
+
+  @override
+  String newModeRecord(String mode) {
+    return 'NEW $mode RECORD!';
+  }
+
+  @override
+  String autoSyncLabel(String delta) {
+    return 'Auto-sync ${delta}ms';
+  }
+
+  @override
+  String get hintEarly => 'EARLY';
+
+  @override
+  String get hintLate => 'LATE';
+
+  @override
+  String dropsCount(int count) {
+    return '$count DROPS';
+  }
+
+  @override
+  String notesCountLabel(int count) {
+    return '$count NOTES';
+  }
+
+  @override
+  String speedBadgeLabel(int speed) {
+    return '${speed}x SPEED';
+  }
+
+  @override
+  String get overdriveLabel => 'OVERDRIVE 2x';
 }

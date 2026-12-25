@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -209,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @speedSection.
   ///
   /// In en, this message translates to:
-  /// **'Starting SPEED'**
+  /// **'STARTING SPEED'**
   String get speedSection;
 
   /// No description provided for @speedNormal.
@@ -281,38 +278,50 @@ abstract class AppLocalizations {
   /// No description provided for @themeNameClean.
   ///
   /// In en, this message translates to:
-  /// **'Clean'**
+  /// **'Studio Light'**
   String get themeNameClean;
-
-  /// No description provided for @themeNameDark.
-  ///
-  /// In en, this message translates to:
-  /// **'Dark'**
-  String get themeNameDark;
 
   /// No description provided for @themeNameAmoled.
   ///
   /// In en, this message translates to:
-  /// **'AMOLED Dark'**
+  /// **'AMOLED Prism'**
   String get themeNameAmoled;
 
-  /// No description provided for @themeNameForest.
+  /// No description provided for @themeNameCyberpunk.
   ///
   /// In en, this message translates to:
-  /// **'Forest'**
-  String get themeNameForest;
+  /// **'Neon Cyber'**
+  String get themeNameCyberpunk;
 
-  /// No description provided for @themeNameOcean.
+  /// No description provided for @themeNameSynthwave.
   ///
   /// In en, this message translates to:
-  /// **'Ocean'**
-  String get themeNameOcean;
+  /// **'Synthwave'**
+  String get themeNameSynthwave;
 
-  /// No description provided for @themeNameSunset.
+  /// No description provided for @themeNameRetroArcade.
   ///
   /// In en, this message translates to:
-  /// **'Sunset'**
-  String get themeNameSunset;
+  /// **'8-Bit Arcade'**
+  String get themeNameRetroArcade;
+
+  /// No description provided for @themeNameAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get themeNameAurora;
+
+  /// No description provided for @themeNameCrimson.
+  ///
+  /// In en, this message translates to:
+  /// **'Magma Pulse'**
+  String get themeNameCrimson;
+
+  /// No description provided for @themeNameSakura.
+  ///
+  /// In en, this message translates to:
+  /// **'Sakura Bloom'**
+  String get themeNameSakura;
 
   /// No description provided for @paused.
   ///
@@ -535,6 +544,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'GOT IT, LET\'S PLAY!'**
   String get gotItLetsPlay;
+
+  /// No description provided for @onlineSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Online Songs'**
+  String get onlineSearch;
+
+  /// No description provided for @searchSongsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DISCOVER'**
+  String get searchSongsTitle;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search any song or artist...'**
+  String get searchHint;
+
+  /// No description provided for @searchPromptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a song or artist, or tap a genre above.'**
+  String get searchPromptHint;
+
+  /// No description provided for @recentlyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'RECENTLY PLAYED'**
+  String get recentlyPlayed;
+
+  /// No description provided for @cachedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'CACHED'**
+  String get cachedBadge;
+
+  /// No description provided for @offlineBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'OFFLINE'**
+  String get offlineBadge;
+
+  /// No description provided for @clearRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearRecent;
+
+  /// No description provided for @loadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
+
+  /// No description provided for @searchErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'COULDN\'T LOAD SONGS'**
+  String get searchErrorTitle;
+
+  /// No description provided for @searchEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'NO MATCHES FOUND'**
+  String get searchEmptyTitle;
+
+  /// No description provided for @searchEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different song title or artist name.'**
+  String get searchEmptyHint;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'RETRY'**
+  String get retry;
+
+  /// No description provided for @saveToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to library'**
+  String get saveToLibrary;
+
+  /// No description provided for @savedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to library'**
+  String get savedToLibrary;
+
+  /// No description provided for @removedFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from library'**
+  String get removedFromLibrary;
+
+  /// No description provided for @liveNotSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Live streams cannot be played in Echo Tiles.'**
+  String get liveNotSupported;
+
+  /// No description provided for @liveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get liveBadge;
+
+  /// No description provided for @loadingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'LOADING AUDIO...'**
+  String get loadingAudio;
+
+  /// No description provided for @streamErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AUDIO UNAVAILABLE'**
+  String get streamErrorTitle;
+
+  /// No description provided for @streamErrorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not stream this song. Check your connection and try again.'**
+  String get streamErrorHint;
+
+  /// No description provided for @beatSyncedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'BEAT-SYNCED'**
+  String get beatSyncedBadge;
+
+  /// No description provided for @accuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy'**
+  String get accuracy;
+
+  /// No description provided for @speedUpNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'SPEED UP: {prev}x → {next}x'**
+  String speedUpNotice(int prev, int next);
+
+  /// No description provided for @resetSpeedTo1x.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset speed to 1x'**
+  String get resetSpeedTo1x;
+
+  /// No description provided for @difficultyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get difficultyLabel;
+
+  /// No description provided for @downloadSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for offline play'**
+  String get downloadSong;
+
+  /// No description provided for @downloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded offline'**
+  String get downloaded;
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get downloadFailed;
+
+  /// No description provided for @syncSection.
+  ///
+  /// In en, this message translates to:
+  /// **'AUDIO SYNC'**
+  String get syncSection;
+
+  /// No description provided for @audioOffsetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch / Audio Offset'**
+  String get audioOffsetLabel;
+
+  /// No description provided for @audioOffsetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift positive if audio plays late (e.g. Bluetooth).'**
+  String get audioOffsetHint;
+
+  /// No description provided for @preparingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'PREPARING AUDIO...'**
+  String get preparingAudio;
+
+  /// No description provided for @fetchingSong.
+  ///
+  /// In en, this message translates to:
+  /// **'FETCHING SONG FOR BEAT SYNC...'**
+  String get fetchingSong;
+
+  /// No description provided for @loadingCachedBeats.
+  ///
+  /// In en, this message translates to:
+  /// **'LOADING CACHED BEAT MAP...'**
+  String get loadingCachedBeats;
+
+  /// No description provided for @analyzingBeats.
+  ///
+  /// In en, this message translates to:
+  /// **'ANALYZING BEATS & INSTRUMENTS...'**
+  String get analyzingBeats;
+
+  /// No description provided for @newModeRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW {mode} RECORD!'**
+  String newModeRecord(String mode);
+
+  /// No description provided for @autoSyncLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-sync {delta}ms'**
+  String autoSyncLabel(String delta);
+
+  /// No description provided for @hintEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'EARLY'**
+  String get hintEarly;
+
+  /// No description provided for @hintLate.
+  ///
+  /// In en, this message translates to:
+  /// **'LATE'**
+  String get hintLate;
+
+  /// No description provided for @dropsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} DROPS'**
+  String dropsCount(int count);
+
+  /// No description provided for @notesCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NOTES'**
+  String notesCountLabel(int count);
+
+  /// No description provided for @speedBadgeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed}x SPEED'**
+  String speedBadgeLabel(int speed);
+
+  /// No description provided for @overdriveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'OVERDRIVE 2x'**
+  String get overdriveLabel;
 }
 
 class _AppLocalizationsDelegate

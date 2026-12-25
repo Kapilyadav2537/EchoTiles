@@ -25,7 +25,7 @@
   "hapticFeedback": "Haptic Feedback",
   "gameplaySection": "GAMEPLAY",
   "allowMistakes": "Allow Mistakes",
-  "speedSection": "Starting SPEED",
+  "speedSection": "STARTING SPEED",
   "speedNormal": "Normal",
   "speedFast": "Fast",
   "themeSection": "THEME",
@@ -37,12 +37,14 @@
   "resetScoresTitle": "Reset Scores?",
   "resetScoresMessage": "Are you sure you want to reset all saved high scores and stars?",
   "reset": "RESET",
-  "themeNameClean": "Clean",
-  "themeNameDark": "Dark",
-  "themeNameAmoled": "AMOLED Dark",
-  "themeNameForest": "Forest",
-  "themeNameOcean": "Ocean",
-  "themeNameSunset": "Sunset",
+  "themeNameClean": "Studio Light",
+  "themeNameAmoled": "AMOLED Prism",
+  "themeNameCyberpunk": "Neon Cyber",
+  "themeNameSynthwave": "Synthwave",
+  "themeNameRetroArcade": "8-Bit Arcade",
+  "themeNameAurora": "Aurora",
+  "themeNameCrimson": "Magma Pulse",
+  "themeNameSakura": "Sakura Bloom",
   "paused": "PAUSED",
   "resume": "RESUME",
   "home": "HOME",
@@ -86,5 +88,94 @@
   "chargingCombo": "CHARGING COMBO",
   "missTriggerTitle": "MISS TRIGGER",
   "missTriggerText": "Tapping empty spaces or letting tiles fall through ends your run immediately.",
-  "gotItLetsPlay": "GOT IT, LET'S PLAY!"
+  "gotItLetsPlay": "GOT IT, LET'S PLAY!",
+  "onlineSearch": "Search Online Songs",
+  "searchSongsTitle": "DISCOVER",
+  "searchHint": "Search any song or artist...",
+  "searchPromptHint": "Search a song or artist, or tap a genre above.",
+  "recentlyPlayed": "RECENTLY PLAYED",
+  "cachedBadge": "CACHED",
+  "offlineBadge": "OFFLINE",
+  "clearRecent": "Clear",
+  "loadMore": "Load more",
+  "searchErrorTitle": "COULDN'T LOAD SONGS",
+  "searchEmptyTitle": "NO MATCHES FOUND",
+  "searchEmptyHint": "Try a different song title or artist name.",
+  "retry": "RETRY",
+  "saveToLibrary": "Save to library",
+  "savedToLibrary": "Saved to library",
+  "removedFromLibrary": "Removed from library",
+  "liveNotSupported": "Live streams cannot be played in Echo Tiles.",
+  "liveBadge": "LIVE",
+  "loadingAudio": "LOADING AUDIO...",
+  "streamErrorTitle": "AUDIO UNAVAILABLE",
+  "streamErrorHint": "Could not stream this song. Check your connection and try again.",
+  "beatSyncedBadge": "BEAT-SYNCED",
+  "accuracy": "Accuracy",
+  "speedUpNotice": "SPEED UP: {prev}x → {next}x",
+  "@speedUpNotice": {
+    "placeholders": {
+      "prev": {
+        "type": "int"
+      },
+      "next": {
+        "type": "int"
+      }
+    }
+  },
+  "resetSpeedTo1x": "Reset speed to 1x",
+  "difficultyLabel": "Difficulty",
+  "downloadSong": "Download for offline play",
+  "downloaded": "Downloaded offline",
+  "downloadFailed": "Download failed",
+  "syncSection": "AUDIO SYNC",
+  "audioOffsetLabel": "Touch / Audio Offset",
+  "audioOffsetHint": "Shift positive if audio plays late (e.g. Bluetooth).",
+  "preparingAudio": "PREPARING AUDIO...",
+  "fetchingSong": "FETCHING SONG FOR BEAT SYNC...",
+  "loadingCachedBeats": "LOADING CACHED BEAT MAP...",
+  "analyzingBeats": "ANALYZING BEATS & INSTRUMENTS...",
+  "newModeRecord": "NEW {mode} RECORD!",
+  "@newModeRecord": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "autoSyncLabel": "Auto-sync {delta}ms",
+  "@autoSyncLabel": {
+    "placeholders": {
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "hintEarly": "EARLY",
+  "hintLate": "LATE",
+  "dropsCount": "{count} DROPS",
+  "@dropsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCountLabel": "{count} NOTES",
+  "@notesCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speedBadgeLabel": "{speed}x SPEED",
+  "@speedBadgeLabel": {
+    "placeholders": {
+      "speed": {
+        "type": "int"
+      }
+    }
+  },
+  "overdriveLabel": "OVERDRIVE 2x"
 }

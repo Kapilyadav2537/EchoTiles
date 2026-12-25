@@ -104,22 +104,28 @@ class AppLocalizationsIt extends AppLocalizations {
   String get reset => 'AZZERA';
 
   @override
-  String get themeNameClean => 'Chiaro';
+  String get themeNameClean => 'Studio Chiaro';
 
   @override
-  String get themeNameDark => 'Scuro';
+  String get themeNameAmoled => 'AMOLED Prism';
 
   @override
-  String get themeNameAmoled => 'AMOLED Scuro';
+  String get themeNameCyberpunk => 'Neon Cyber';
 
   @override
-  String get themeNameForest => 'Foresta';
+  String get themeNameSynthwave => 'Synthwave';
 
   @override
-  String get themeNameOcean => 'Oceano';
+  String get themeNameRetroArcade => '8-Bit Arcade';
 
   @override
-  String get themeNameSunset => 'Tramonto';
+  String get themeNameAurora => 'Aurora';
+
+  @override
+  String get themeNameCrimson => 'Magma Pulse';
+
+  @override
+  String get themeNameSakura => 'Sakura Bloom';
 
   @override
   String get paused => 'PAUSA';
@@ -244,4 +250,152 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get gotItLetsPlay => 'CHIARO, GIOCHIAMO!';
+
+  @override
+  String get onlineSearch => 'Cerca brani online';
+
+  @override
+  String get searchSongsTitle => 'SCOPRI';
+
+  @override
+  String get searchHint => 'Cerca un brano o un artista...';
+
+  @override
+  String get searchPromptHint =>
+      'Cerca un brano o un artista, o tocca un genere qui sopra.';
+
+  @override
+  String get recentlyPlayed => 'RIPRODOTTI DI RECENTE';
+
+  @override
+  String get cachedBadge => 'IN CACHE';
+
+  @override
+  String get offlineBadge => 'OFFLINE';
+
+  @override
+  String get clearRecent => 'Svuota';
+
+  @override
+  String get loadMore => 'Carica altri';
+
+  @override
+  String get searchErrorTitle => 'IMPOSSIBILE CARICARE';
+
+  @override
+  String get searchEmptyTitle => 'NESSUN RISULTATO';
+
+  @override
+  String get searchEmptyHint => 'Prova con un altro titolo o artista.';
+
+  @override
+  String get retry => 'RIPROVA';
+
+  @override
+  String get saveToLibrary => 'Salva nella libreria';
+
+  @override
+  String get savedToLibrary => 'Salvato nella libreria';
+
+  @override
+  String get removedFromLibrary => 'Rimosso dalla libreria';
+
+  @override
+  String get liveNotSupported =>
+      'I live stream non sono supportati in Echo Tiles.';
+
+  @override
+  String get liveBadge => 'LIVE';
+
+  @override
+  String get loadingAudio => 'CARICAMENTO AUDIO...';
+
+  @override
+  String get streamErrorTitle => 'AUDIO NON DISPONIBILE';
+
+  @override
+  String get streamErrorHint =>
+      'Impossibile riprodurre questo brano. Controlla la connessione e riprova.';
+
+  @override
+  String get beatSyncedBadge => 'A RITMO';
+
+  @override
+  String get accuracy => 'Precisione';
+
+  @override
+  String speedUpNotice(int prev, int next) {
+    return 'VELOCITÀ: ${prev}x → ${next}x';
+  }
+
+  @override
+  String get resetSpeedTo1x => 'Reimposta velocità a 1x';
+
+  @override
+  String get difficultyLabel => 'Difficoltà';
+
+  @override
+  String get downloadSong => 'Scarica offline';
+
+  @override
+  String get downloaded => 'Scaricato offline';
+
+  @override
+  String get downloadFailed => 'Download fallito';
+
+  @override
+  String get syncSection => 'SINCRONIA AUDIO';
+
+  @override
+  String get audioOffsetLabel => 'Offset Tocco / Audio';
+
+  @override
+  String get audioOffsetHint =>
+      'Aumenta se l\'audio arriva in ritardo (es. Bluetooth).';
+
+  @override
+  String get preparingAudio => 'PREPARAZIONE AUDIO...';
+
+  @override
+  String get fetchingSong => 'CARICAMENTO BRANO PER IL RITMO...';
+
+  @override
+  String get loadingCachedBeats => 'CARICAMENTO MAPPA RITMO...';
+
+  @override
+  String get analyzingBeats => 'ANALISI RITMO E STRUMENTI...';
+
+  @override
+  String newModeRecord(String mode) {
+    return 'NUOVO RECORD $mode!';
+  }
+
+  @override
+  String autoSyncLabel(String delta) {
+    return 'Auto-sincronia ${delta}ms';
+  }
+
+  @override
+  String get hintEarly => 'PRESTO';
+
+  @override
+  String get hintLate => 'TARDI';
+
+  @override
+  String dropsCount(int count) {
+    return '$count DROP';
+  }
+
+  @override
+  String notesCountLabel(int count) {
+    return '$count NOTE';
+  }
+
+  @override
+  String speedBadgeLabel(int speed) {
+    return 'VELOCITÀ ${speed}x';
+  }
+
+  @override
+  String get overdriveLabel => 'OVERDRIVE 2x';
 }
