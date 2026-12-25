@@ -74,11 +74,11 @@ class StorageService {
   }
 
   static int getAudioOffsetMs() {
-    return (_prefs.getInt(keyAudioOffsetMs) ?? 0).clamp(-150, 150);
+    return (_prefs.getInt(keyAudioOffsetMs) ?? 0).clamp(-300, 300);
   }
 
   static Future<void> setAudioOffsetMs(int value) async {
-    await _prefs.setInt(keyAudioOffsetMs, value.clamp(-150, 150));
+    await _prefs.setInt(keyAudioOffsetMs, value.clamp(-300, 300));
   }
 
   /// Last selected difficulty mode for [songId]. All 4 modes are always unlocked!

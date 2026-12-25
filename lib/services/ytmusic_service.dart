@@ -436,7 +436,7 @@ class YtMusicService {
     r'concert|unplugged|cover\s*by|piano\s*cover|guitar\s*cover|'
     r'drum\s*cover|vocal\s*cover|instrumental\s*cover|tribute|'
     r'meditation|relaxing|study\s*music|sleep\s*music|workout\s*music|'
-    r'fitness|cardio|zumba|jive|\d+\s*bpm|trump'
+    r'fitness|cardio|zumba|jive|\d+\s*bpm|donald\s+trump'
     r')\b',
     caseSensitive: false,
   );

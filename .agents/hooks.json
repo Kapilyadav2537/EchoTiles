@@ -1,0 +1,16 @@
+{
+  "echo-tiles-verify": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "../scripts/agy_check_edited.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

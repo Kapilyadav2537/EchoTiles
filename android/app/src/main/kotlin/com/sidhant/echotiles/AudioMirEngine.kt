@@ -26,11 +26,12 @@ import kotlin.math.sqrt
  * on-device analysis (~3–10x faster than v3 with cleaner onset contrast):
  * 1. Exact sample-rate tracking (`INFO_OUTPUT_FORMAT_CHANGED`) + internal linear
  *    resampling to 22,050 Hz (standard librosa/madmom analysis rate).
- * 2. 512-pt Hann-windowed STFT with hop = 256 (~11.6 ms temporal precision).
- * 3. Log-frequency 36-band filterbank (35 Hz – 10.5 kHz).
+ * 2. 512-pt Hann-windowed STFT with hop = 256 (~11.61 ms hop, 43.07 Hz bin spacing).
+ * 3. Deduplicated log-frequency filterbank (35 Hz – 10.5 kHz) — skips duplicate
+ *    `(lo, hi)` FFT bin pairs so low-frequency bins aren't oversampled into HPSS.
  * 4. FitzGerald (2010) Harmonic-Percussive Source Separation (HPSS) via
- *    7-tap median filtering across time (harmonic) and frequency (percussive)
- *    with soft Wiener masks.
+ *    7-tap median filtering across time (~81 ms horizontal span) and frequency
+ *    (7 unique bands vertical) with soft Wiener masks.
  * 5. Dual onset engines:
  *    - Percussive SuperFlux (Böck & Widmer, 2013) with ±1 band max-filter
  *      vibrato suppression -> nails kick, snare, clap, hi-hat.
@@ -41,7 +42,8 @@ import kotlin.math.sqrt
  *    refinement, 62 – 196 BPM).
  * 7. Adaptive Ellis (2007) Dynamic Programming beat tracking ([0.65τ, 1.48τ])
  *    with local acoustic peak snapping (±32 ms) and 4/4 downbeat detection.
- * 8. Drum-free Harmonic Melody Pitch Contour (weighted centroid in 140–2400 Hz).
+ * 8. Drum-free Harmonic Spectral Centroid Contour (140–2400 Hz; tracks tonal
+ *    brightness/register changes rather than polyphonic pitch extraction).
  * 9. 3-band live energy curves (`lowEnergy`, `midEnergy`, `highEnergy`) for real-time
  *    audio-reactive visuals, reverb pulses, and DJ drop detection!
  */
@@ -49,10 +51,9 @@ object AudioMirEngine {
 
     private const val ANALYSIS_SR = 22050
     private const val FFT_SIZE = 512
-    private const val HOP_SIZE = 256 // ~11.6 ms hop @ 22,050 Hz (2x faster, still crisp!)
+    private const val HOP_SIZE = 256 // ~11.61 ms hop @ 22,050 Hz (43.07 Hz bin spacing)
     private const val HALF_FFT = FFT_SIZE / 2
-    private const val NUM_BANDS = 36
-    private const val HPSS_WIN = 7 // 7-tap median (~81 ms horizontal, 7-band vertical)
+    private const val HPSS_WIN = 7 // 7-tap median (~81 ms horizontal, 7 unique bands vertical)
     private const val HPSS_HALF = HPSS_WIN / 2
     private const val MAX_ANALYZE_SECONDS = 540.0
 
@@ -83,15 +84,18 @@ object AudioMirEngine {
     private val cosTable = FloatArray(HALF_FFT) { k -> cos(-2.0 * PI * k / FFT_SIZE).toFloat() }
     private val sinTable = FloatArray(HALF_FFT) { k -> sin(-2.0 * PI * k / FFT_SIZE).toFloat() }
 
-    // Log-spaced 36-band bin edges mapped for 22,050 Hz / 512 FFT
-    private val bandLo = IntArray(NUM_BANDS)
-    private val bandHi = IntArray(NUM_BANDS)
-    private val bandCenterHz = FloatArray(NUM_BANDS)
+    // Log-spaced filterbank deduplicated to unique (lo, hi) FFT bin ranges
+    // (at 22,050 Hz / 512 FFT, bin spacing is 43.07 Hz — avoids oversampling
+    // 6 low-frequency bins into 13 duplicate bands and skewing vertical HPSS!).
+    private val bandLo: IntArray
+    private val bandHi: IntArray
+    private val bandCenterHz: FloatArray
+    private val NUM_BANDS: Int
 
-    // Band ranges for instrument mapping inside the 36 log bands (computed dynamically below)
-    private var kickEndBand = 8    // ~35 – 145 Hz
-    private var bassEndBand = 13   // ~145 – 290 Hz
-    private var melodyEndBand = 29 // ~290 – 3600 Hz
+    // Band ranges for instrument mapping inside the unique bands (computed dynamically below)
+    private var kickEndBand = 3    // ~43 – 145 Hz (unique bins)
+    private var bassEndBand = 6    // ~145 – 290 Hz
+    private var melodyEndBand = 20 // ~290 – 3600 Hz
     // hi-hat = melodyEndBand .. NUM_BANDS - 1 (~3600 – 10500 Hz)
 
     init {
@@ -100,22 +104,36 @@ object AudioMirEngine {
         val hzPerBin = ANALYSIS_SR.toDouble() / FFT_SIZE
         val logMin = ln(fMin)
         val logMax = ln(fMax)
-        for (b in 0 until NUM_BANDS) {
-            val f0 = exp(logMin + (logMax - logMin) * b / NUM_BANDS)
-            val f1 = exp(logMin + (logMax - logMin) * (b + 1) / NUM_BANDS)
-            val fc = sqrt(f0 * f1)
-            bandCenterHz[b] = fc.toFloat()
+        val loList = ArrayList<Int>(36)
+        val hiList = ArrayList<Int>(36)
+        val fcList = ArrayList<Float>(36)
+        var prevLo = -1
+        var prevHi = -1
+        val targetBands = 36
+        for (b in 0 until targetBands) {
+            val f0 = exp(logMin + (logMax - logMin) * b / targetBands)
+            val f1 = exp(logMin + (logMax - logMin) * (b + 1) / targetBands)
             val lo = (f0 / hzPerBin).roundToInt().coerceIn(1, HALF_FFT - 2)
             val hi = max(lo + 1, (f1 / hzPerBin).roundToInt().coerceIn(2, HALF_FFT - 1))
-            bandLo[b] = lo
-            bandHi[b] = hi
-            if (fc <= 145.0) kickEndBand = b + 1
-            if (fc <= 290.0) bassEndBand = b + 1
-            if (fc <= 3600.0) melodyEndBand = b + 1
+            if (lo == prevLo && hi == prevHi) continue
+            prevLo = lo
+            prevHi = hi
+            val fc = sqrt((lo * hzPerBin) * (hi * hzPerBin))
+            loList.add(lo)
+            hiList.add(hi)
+            fcList.add(fc.toFloat())
+            val idx = loList.size
+            if (fc <= 145.0) kickEndBand = idx
+            if (fc <= 290.0) bassEndBand = idx
+            if (fc <= 3600.0) melodyEndBand = idx
         }
-        kickEndBand = kickEndBand.coerceIn(4, 12)
-        bassEndBand = bassEndBand.coerceIn(kickEndBand + 2, 18)
-        melodyEndBand = melodyEndBand.coerceIn(bassEndBand + 4, NUM_BANDS - 4)
+        NUM_BANDS = loList.size
+        bandLo = loList.toIntArray()
+        bandHi = hiList.toIntArray()
+        bandCenterHz = fcList.toFloatArray()
+        kickEndBand = kickEndBand.coerceIn(2, max(2, NUM_BANDS / 4))
+        bassEndBand = bassEndBand.coerceIn(kickEndBand + 1, max(kickEndBand + 1, NUM_BANDS / 2))
+        melodyEndBand = melodyEndBand.coerceIn(bassEndBand + 2, max(bassEndBand + 2, NUM_BANDS - 3))
     }
 
     private fun fftInPlace(re: FloatArray, im: FloatArray) {
@@ -286,7 +304,7 @@ object AudioMirEngine {
                 curPhase = tmpPh
                 phaseFrames++
 
-                // Accumulate 36 log-frequency band magnitudes (log-compressed)
+                // Accumulate deduplicated log-frequency band magnitudes (log-compressed)
                 ensureSpecCap()
                 val base = frameCount * NUM_BANDS
                 for (b in 0 until NUM_BANDS) {

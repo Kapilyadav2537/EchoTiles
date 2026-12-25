@@ -298,6 +298,29 @@ class BeatMapService {
     } catch (_) {}
   }
 
+  /// Removes orphaned beat-map cache files whose online audio was evicted by
+  /// Android from `<tmp>/recent_cache/` without notifying the app.
+  Future<void> pruneOrphanedCaches(Set<String> validOnlineVideoIds) async {
+    try {
+      final dir = await _beatMapDir();
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (!name.startsWith('ytm_')) continue;
+        // Strip `_v4.json` / `_v3.json` / `_v2.json` / `.json` suffix to recover videoId.
+        final base = name.replaceFirst(RegExp(r'(_v[234])?\.json$'), '');
+        if (!base.startsWith('ytm_')) continue;
+        final videoId = base.substring(4);
+        if (!validOnlineVideoIds.contains(videoId)) {
+          try {
+            await entity.delete();
+            _memoryCache.remove(base);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<String?> extractAssetToFile(SongItem song) async {
     if (!song.assetAudio.startsWith('assets/')) return null;
     final tmp = await getTemporaryDirectory();

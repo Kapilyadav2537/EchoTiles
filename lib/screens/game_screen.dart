@@ -265,8 +265,9 @@ class _GameScreenState extends State<GameScreen>
     _lastReportedPosMs = reportedMs;
 
     final drift = reportedMs - _estimatedSongTimeMs;
-    final hardSnapThreshold = isNative ? 22.0 : 70.0;
-    final lerpGain = isNative ? 0.55 : 0.25;
+    final hardSnapThreshold = isNative ? 28.0 : 75.0;
+    // Gentle drift lerp avoids visible tile micro-jumps on normal clock jitter.
+    final lerpGain = isNative ? 0.18 : 0.22;
     if (drift.abs() > hardSnapThreshold) {
       _estimatedSongTimeMs = reportedMs;
     } else if (drift.abs() > 2.5) {
@@ -601,10 +602,11 @@ class _GameScreenState extends State<GameScreen>
     _feedbacks.removeWhere((f) => nowUs - f.timestampUs > 560000);
 
     if (_status == GameStatus.playing) {
-      // Poll the hardware AudioTrack playback head every 2 frames (~30ms) for sub-2ms lock!
+      // Poll native DAC clock every 4 frames (~15 IPC/s at 60 Hz, ~30/s at 120 Hz)
+      // — smooth drift tracking with half the UI-thread MethodChannel overhead.
       if (AudioService.instance.isUsingNativeClock && !_pollingNativePos) {
         _nativePollCounter++;
-        if (_nativePollCounter >= 2) {
+        if (_nativePollCounter >= 4) {
           _nativePollCounter = 0;
           _pollingNativePos = true;
           AudioService.instance.getPrecisePositionMs().then((posMs) {
@@ -2149,7 +2151,7 @@ class _GameScreenState extends State<GameScreen>
                 OutlinedButton.icon(
                   onPressed: () async {
                     final newOffset =
-                        (_audioOffsetMs + suggestedDelta).clamp(-150, 150);
+                        (_audioOffsetMs + suggestedDelta).clamp(-300, 300);
                     await StorageService.setAudioOffsetMs(newOffset);
                     if (!mounted) return;
                     setState(() {

@@ -92,6 +92,16 @@ class DownloadService {
     }
     recentCachedIds.value = recFound;
     await _enforceRecentCacheLimit();
+    // Clean up orphaned `_v4.json` beat maps if Android evicted `<tmp>/recent_cache/`.
+    final savedOnlineIds = StorageService.getCustomSongs()
+        .map((s) => s.videoId)
+        .whereType<String>()
+        .toSet();
+    await BeatMapService.instance.pruneOrphanedCaches({
+      ...permFound,
+      ...recentCachedIds.value,
+      ...savedOnlineIds,
+    });
   }
 
   bool isDownloaded(String? videoId) {

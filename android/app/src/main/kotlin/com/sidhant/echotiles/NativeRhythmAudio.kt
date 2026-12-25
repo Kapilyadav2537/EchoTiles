@@ -149,17 +149,24 @@ class NativeRhythmAudio(
         }
         return try {
             val sr = max(8000, track.sampleRate)
-            // Prefer hardware DAC presentation timestamp (`AudioTimestamp`) so
-            // tiles lock to the EXACT sound exiting the speaker/headphones,
-            // not AudioFlinger's ahead-of-time mixer write pointer!
-            if (track.getTimestamp(timestamp)) {
-                val nowNano = System.nanoTime()
-                val ageMs = ((nowNano - timestamp.nanoTime) / 1_000_000.0).coerceIn(0.0, 250.0)
-                val presentedMs = ((seekOffsetFrames + timestamp.framePosition) * 1000.0) / sr
-                return max(0.0, presentedMs + ageMs)
-            }
             val headFrames = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-            ((seekOffsetFrames + headFrames) * 1000.0) / sr
+            val headMs = ((seekOffsetFrames + headFrames) * 1000.0) / sr
+            // Prefer hardware DAC presentation timestamp (`AudioTimestamp`) when
+            // valid and consistent with the playback head; Android CDD targets
+            // ±2 ms on conforming audio paths (Bluetooth A2DP latency is external
+            // and handled via user/auto-sync offset calibration).
+            if (track.getTimestamp(timestamp) && timestamp.framePosition >= 0L) {
+                val ageMs = (System.nanoTime() - timestamp.nanoTime) / 1_000_000.0
+                if (ageMs in 0.0..100.0) {
+                    val presentedMs =
+                        ((seekOffsetFrames + timestamp.framePosition) * 1000.0) / sr + ageMs
+                    // Guard against stale framePosition jumps after underruns/route changes.
+                    if (kotlin.math.abs(presentedMs - headMs) <= 300.0) {
+                        return max(0.0, presentedMs)
+                    }
+                }
+            }
+            max(0.0, headMs)
         } catch (_: Exception) {
             0.0
         }

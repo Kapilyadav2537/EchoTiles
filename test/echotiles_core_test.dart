@@ -1,9 +1,14 @@
+import 'dart:io';
+
+import 'package:echotiles/l10n/app_localizations.dart';
 import 'package:echotiles/models/app_theme.dart';
 import 'package:echotiles/models/game_models.dart';
+import 'package:echotiles/screens/how_to_play_screen.dart';
 import 'package:echotiles/services/background_song_service.dart';
 import 'package:echotiles/services/beat_map_service.dart';
 import 'package:echotiles/services/storage_service.dart';
 import 'package:echotiles/services/ytmusic_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,7 +42,7 @@ void main() {
       );
       expect(
         YtMusicService.isNonGenuineSong(
-          title: 'Blinding Lights - Trump',
+          title: 'Blinding Lights - Donald Trump',
           durationSeconds: 190,
           musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
         ),
@@ -132,6 +137,27 @@ void main() {
           album: 'Bass Rani',
           artist: 'Nucleya',
           durationSeconds: 214,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      // Regression guard: narrow parody rule must NOT reject words like "Trumpet".
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Trumpet',
+          album: 'Single',
+          artist: 'Brass Artist',
+          durationSeconds: 195,
+          musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
+        ),
+        isFalse,
+      );
+      expect(
+        YtMusicService.isNonGenuineSong(
+          title: 'Trumpets',
+          album: 'Talk Dirty',
+          artist: 'Jason Derulo',
+          durationSeconds: 217,
           musicVideoType: 'MUSIC_VIDEO_TYPE_ATV',
         ),
         isFalse,
@@ -427,6 +453,99 @@ void main() {
 
       bg.resetForTesting();
       expect(bg.jobs.value, isEmpty);
+    });
+  });
+
+  group('Range-header download contract & Studio Light contrast', () {
+    test('mock HTTP server serves 206 byte ranges and rejects out-of-range with 416', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      try {
+        final payload = List<int>.generate(256, (i) => i % 256);
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+
+        server.listen((req) {
+          final range = req.headers.value('range');
+          if (range == null) {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(payload)
+              ..close();
+            return;
+          }
+          final m = RegExp(r'^bytes=(\d+)-(\d+)$').firstMatch(range);
+          if (m == null) {
+            req.response
+              ..statusCode = HttpStatus.requestedRangeNotSatisfiable
+              ..close();
+            return;
+          }
+          final start = int.parse(m.group(1)!);
+          final end = int.parse(m.group(2)!);
+          if (start >= payload.length || end < start) {
+            req.response
+              ..statusCode = HttpStatus.requestedRangeNotSatisfiable
+              ..close();
+            return;
+          }
+          final clampedEnd = end < payload.length ? end : payload.length - 1;
+          req.response
+            ..statusCode = HttpStatus.partialContent
+            ..headers.set(
+              'content-range',
+              'bytes $start-$clampedEnd/${payload.length}',
+            )
+            ..add(payload.sublist(start, clampedEnd + 1))
+            ..close();
+        });
+
+        final client = HttpClient();
+        addTearDown(() => client.close(force: true));
+        final url = Uri.parse('http://127.0.0.1:${server.port}/audio.m4a');
+
+        final req1 = await client.getUrl(url);
+        req1.headers.set('Range', 'bytes=0-127');
+        final r1 = await req1.close();
+        expect(r1.statusCode, HttpStatus.partialContent);
+        expect(r1.headers.value('content-range'), 'bytes 0-127/256');
+        await r1.drain<void>();
+
+        final req2 = await client.getUrl(url);
+        req2.headers.set('Range', 'bytes=300-400');
+        final r2 = await req2.close();
+        expect(r2.statusCode, HttpStatus.requestedRangeNotSatisfiable);
+        await r2.drain<void>();
+      } finally {
+        HttpOverrides.global = prevOverrides;
+      }
+    });
+
+    testWidgets('HowToPlayScreen uses dark readable text on Studio Light theme',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppThemes.clean.toMaterialTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HowToPlayScreen(appTheme: AppThemes.clean),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll ListView down to the Mistake card (lazily built below the fold).
+      final missFinder = find.textContaining('Tapping empty spaces');
+      await tester.scrollUntilVisible(missFinder, 300);
+      await tester.pumpAndSettle();
+
+      // Mistake body copy must NOT revert to white70/white on light theme.
+      final missText = tester.widget<Text>(missFinder);
+      expect(missText.style?.color, isNot(Colors.white));
+      expect(missText.style?.color, isNot(Colors.white70));
+      expect(
+        missText.style?.color?.computeLuminance(),
+        lessThan(0.35),
+      );
     });
   });
 }

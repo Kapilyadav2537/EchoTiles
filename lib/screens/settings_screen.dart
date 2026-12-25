@@ -276,9 +276,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Slider(
                       value: _audioOffsetMs.toDouble(),
-                      min: -150,
-                      max: 150,
-                      divisions: 60,
+                      min: -300,
+                      max: 300,
+                      divisions: 120,
                       activeColor: theme.playBg,
                       inactiveColor: theme.surfaceVariant,
                       onChanged: (v) {
