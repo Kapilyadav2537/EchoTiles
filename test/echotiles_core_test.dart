@@ -1,5 +1,6 @@
 import 'package:echotiles/models/app_theme.dart';
 import 'package:echotiles/models/game_models.dart';
+import 'package:echotiles/services/background_song_service.dart';
 import 'package:echotiles/services/beat_map_service.dart';
 import 'package:echotiles/services/storage_service.dart';
 import 'package:echotiles/services/ytmusic_service.dart';
@@ -372,6 +373,60 @@ void main() {
       expect(roundTrip.videoId, 'abc123');
       expect(roundTrip.formattedDuration, '3:22');
       expect(roundTrip.album, 'Single');
+    });
+  });
+
+  group('BackgroundSongService job queue', () {
+    test('tracks banner priority, active count, and dismissal cleanly', () {
+      final bg = BackgroundSongService.instance;
+      bg.resetForTesting();
+
+      const songA = SongItem(
+        id: 'bg_a',
+        title: 'Song A',
+        artist: 'Artist A',
+        assetAudio: '/tmp/a.mp3',
+        bpm: 120,
+        notesCount: 100,
+      );
+      const songB = SongItem(
+        id: 'bg_b',
+        title: 'Song B',
+        artist: 'Artist B',
+        assetAudio: '/tmp/b.mp3',
+        bpm: 128,
+        notesCount: 120,
+      );
+
+      final now = DateTime.now();
+      bg.jobs.value = {
+        songA.id: SongJob(
+          song: songA,
+          stage: SongJobStage.ready,
+          progress: 1.0,
+          updatedAt: now,
+        ),
+        songB.id: SongJob(
+          song: songB,
+          stage: SongJobStage.downloading,
+          progress: 0.42,
+          updatedAt: now,
+        ),
+      };
+
+      expect(bg.activeJobCount, 1);
+      // Active download always takes priority over completed ready job!
+      expect(bg.bannerJob?.song.id, songB.id);
+      expect(bg.bannerJob?.statusLabel, 'Downloading 42%');
+
+      // Dismissing a finished job clears it; active jobs stay protected.
+      bg.dismissBanner(songA.id);
+      expect(bg.jobFor(songA.id), isNull);
+      bg.dismissBanner(songB.id);
+      expect(bg.jobFor(songB.id), isNotNull);
+
+      bg.resetForTesting();
+      expect(bg.jobs.value, isEmpty);
     });
   });
 }

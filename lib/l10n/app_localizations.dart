@@ -808,6 +808,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OVERDRIVE 2x'**
   String get overdriveLabel;
+
+  /// No description provided for @runInBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'RUN IN BACKGROUND'**
+  String get runInBackground;
+
+  /// No description provided for @bgReadyToPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to play! Tap to jump in.'**
+  String get bgReadyToPlay;
+
+  /// No description provided for @queuedInBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing in background...'**
+  String get queuedInBackground;
 }
 
 class _AppLocalizationsDelegate

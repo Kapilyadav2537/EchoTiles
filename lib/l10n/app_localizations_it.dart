@@ -398,4 +398,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get overdriveLabel => 'OVERDRIVE 2x';
+
+  @override
+  String get runInBackground => 'ESEGUI IN BACKGROUND';
+
+  @override
+  String get bgReadyToPlay => 'Pronta! Tocca per giocare.';
+
+  @override
+  String get queuedInBackground => 'Preparazione in background...';
 }

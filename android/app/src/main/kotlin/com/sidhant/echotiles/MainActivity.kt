@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val analyzerChannelName = "com.sidhant.echotiles/audio_analyzer"
     private val audioChannelName = "com.sidhant.echotiles/rhythm_audio"
+    private val bgChannelName = "com.sidhant.echotiles/background_service"
     private val analyzerExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "EchoTilesMirAnalyzer").apply { priority = Thread.NORM_PRIORITY - 1 }
     }
@@ -108,6 +109,31 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bgChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "update" -> {
+                        val title = call.argument<String>("title") ?: "Echo Tiles"
+                        val text = call.argument<String>("text") ?: "Preparing songs..."
+                        val progress = (call.argument<Int>("progress") ?: 0).coerceIn(0, 100)
+                        val indeterminate = call.argument<Boolean>("indeterminate") ?: false
+                        BackgroundTaskService.startOrUpdate(
+                            this@MainActivity,
+                            title,
+                            text,
+                            progress,
+                            indeterminate,
+                        )
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        BackgroundTaskService.stop(this@MainActivity)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onDestroy() {

@@ -6,10 +6,12 @@ import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
 import '../models/game_models.dart';
 import '../services/audio_service.dart';
+import '../services/background_song_service.dart';
 import '../services/download_service.dart';
 import '../services/haptics.dart';
 import '../services/song_catalog.dart';
 import '../services/storage_service.dart';
+import '../widgets/background_job_bar.dart';
 import 'game_screen.dart';
 import 'how_to_play_screen.dart';
 import 'search_screen.dart';
@@ -221,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       notesCount: notesCount,
                     );
                     await StorageService.addCustomSong(song);
+                    BackgroundSongService.instance.preAnalyzeLocalSong(song);
                     if (ctx.mounted) Navigator.pop(ctx);
                     _loadData();
                   },
@@ -237,47 +240,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _downloadSong(SongItem song) async {
+  void _downloadSong(SongItem song) {
     final l10n = AppLocalizations.of(context);
     Haptics.select();
-    try {
-      await DownloadService.instance.downloadSong(song);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(milliseconds: 1600),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: widget.appTheme.dialogBg,
-            content: Text(
-              l10n.downloaded,
-              style: TextStyle(
-                color: widget.appTheme.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
+    BackgroundSongService.instance
+        .ensurePrepared(song, savePermanent: true)
+        .then((_) {
+      if (mounted) _loadData();
+    }).catchError((_) {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: widget.appTheme.dialogBg,
+          content: Text(
+            l10n.queuedInBackground,
+            style: TextStyle(
+              color: widget.appTheme.textPrimary,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        );
-      _loadData();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFFEF4444),
-            content: Text(
-              l10n.downloadFailed,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        );
-    }
+        ),
+      );
   }
 
   Future<void> _resetSpeedLevel(SongItem song) async {
@@ -624,44 +610,53 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             )
           : null,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: theme.cardBg,
-          border: Border(top: BorderSide(color: theme.border, width: 1.5)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: theme.cardBg,
-          elevation: 0,
-          showSelectedLabels: false,
-          showUnselectedLabels: false,
-          selectedItemColor: theme.playBg,
-          unselectedItemColor: theme.textMuted,
-          onTap: (index) {
-            Haptics.select();
-            setState(() {
-              _currentIndex = index;
-            });
-            if (index == 0) {
-              _loadData();
-            }
-          },
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded, size: 26),
-              label: '',
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BackgroundJobBar(
+            theme: theme,
+            onOpenSong: _playSong,
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: theme.cardBg,
+              border: Border(top: BorderSide(color: theme.border, width: 1.5)),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.search_rounded, size: 26),
-              label: '',
+            child: BottomNavigationBar(
+              currentIndex: _currentIndex,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: theme.cardBg,
+              elevation: 0,
+              showSelectedLabels: false,
+              showUnselectedLabels: false,
+              selectedItemColor: theme.playBg,
+              unselectedItemColor: theme.textMuted,
+              onTap: (index) {
+                Haptics.select();
+                setState(() {
+                  _currentIndex = index;
+                });
+                if (index == 0) {
+                  _loadData();
+                }
+              },
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.home_rounded, size: 26),
+                  label: '',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.search_rounded, size: 26),
+                  label: '',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.settings_rounded, size: 26),
+                  label: '',
+                ),
+              ],
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_rounded, size: 26),
-              label: '',
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       body: _currentIndex == 0
           ? SafeArea(

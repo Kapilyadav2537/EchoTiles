@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
 import '../models/game_models.dart';
+import '../services/background_song_service.dart';
 import '../services/download_service.dart';
 import '../services/haptics.dart';
 import '../services/song_catalog.dart';
@@ -186,48 +187,33 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  Future<void> _downloadSong(SongItem song) async {
+  void _downloadSong(SongItem song) {
     final l10n = AppLocalizations.of(context);
     Haptics.select();
-    try {
-      await DownloadService.instance.downloadSong(song);
-      _refreshLists();
-      widget.onLibraryChanged?.call();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(milliseconds: 1600),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: widget.appTheme.dialogBg,
-            content: Text(
-              l10n.downloaded,
-              style: TextStyle(
-                color: widget.appTheme.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
+    BackgroundSongService.instance
+        .ensurePrepared(song, savePermanent: true)
+        .then((_) {
+      if (mounted) {
+        _refreshLists();
+        widget.onLibraryChanged?.call();
+      }
+    }).catchError((_) {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: widget.appTheme.dialogBg,
+          content: Text(
+            l10n.queuedInBackground,
+            style: TextStyle(
+              color: widget.appTheme.textPrimary,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFFEF4444),
-            content: Text(
-              l10n.downloadFailed,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        );
-    }
+        ),
+      );
   }
 
   Future<void> _toggleSave(SongItem song) async {

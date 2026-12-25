@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
 import '../models/game_models.dart';
 import '../services/audio_service.dart';
+import '../services/background_song_service.dart';
 import '../services/beat_map_service.dart';
 import '../services/download_service.dart';
 import '../services/haptics.dart';
@@ -159,6 +160,7 @@ class _GameScreenState extends State<GameScreen>
   BeatMapData? _beatMap;
   int _loadGeneration = 0;
   Timer? _countdownTimer;
+  VoidCallback? _bgJobListener;
 
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<Duration>? _positionSub;
@@ -281,8 +283,17 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
+  void _detachBgJobListener() {
+    final listener = _bgJobListener;
+    if (listener != null) {
+      BackgroundSongService.instance.jobs.removeListener(listener);
+      _bgJobListener = null;
+    }
+  }
+
   Future<void> _prepareGame({bool forceStreamRefresh = false}) async {
     final gen = ++_loadGeneration;
+    _detachBgJobListener();
     _songDurationMs = (widget.song.durationSeconds != null &&
             widget.song.durationSeconds! > 0)
         ? widget.song.durationSeconds! * 1000.0
@@ -303,50 +314,54 @@ class _GameScreenState extends State<GameScreen>
       String? mimeType;
       int? durationSec = widget.song.durationSeconds;
 
-      // 1. Always resolve to a real local file so BOTH SuperFlux MIR analysis
-      //    AND hardware-clocked AudioTrack playback work on every song!
-      if (widget.song.assetAudio.startsWith('assets/')) {
-        localPath = await BeatMapService.instance.extractAssetToFile(widget.song);
+      // Mirror live progress from the app-wide BackgroundSongService so
+      // leaving this screen keeps downloading & analyzing uninterrupted!
+      void listener() {
         if (!mounted || gen != _loadGeneration) return;
-        playPath = localPath ?? widget.song.assetAudio;
-      } else if (widget.song.isOnline) {
-        localPath = await DownloadService.instance.getLocalAudioPath(
-          widget.song.videoId,
+        final job = BackgroundSongService.instance.jobFor(widget.song.id);
+        if (job == null) return;
+        _prepareProgressNotifier.value = job.progress.clamp(0.05, 0.96);
+        final l10n = AppLocalizations.of(context);
+        if (job.stage == SongJobStage.downloading) {
+          _prepareStatusNotifier.value =
+              '${l10n.fetchingSong} ${(job.progress * 100).round()}%';
+        } else if (job.stage == SongJobStage.analyzing) {
+          _prepareStatusNotifier.value = l10n.analyzingBeats;
+        }
+      }
+
+      _bgJobListener = listener;
+      BackgroundSongService.instance.jobs.addListener(listener);
+
+      // 1. Run download + MIR v4 beat analysis through the app-wide queue
+      //    so switching back or browsing never cancels progress!
+      try {
+        localPath = await BackgroundSongService.instance.ensurePrepared(
+          widget.song,
+          savePermanent: false,
+          forceRefresh: forceStreamRefresh,
         );
-        if (localPath == null || forceStreamRefresh) {
-          _prepareStatusNotifier.value = mounted
-              ? AppLocalizations.of(context).fetchingSong
-              : 'FETCHING SONG FOR BEAT SYNC...';
-          try {
-            localPath = await DownloadService.instance.cacheStreamForPlay(
-              widget.song,
-              forceRefresh: forceStreamRefresh,
-              onProgress: (p) {
-                if (mounted && gen == _loadGeneration) {
-                  _prepareProgressNotifier.value = (p * 0.72).clamp(0.05, 0.75);
-                }
-              },
-            );
-          } catch (_) {
-            // Fallback to direct streaming if caching fails.
-            final info = await YtMusicService.instance.resolveAudioStream(
-              widget.song.videoId!,
-              forceRefresh: forceStreamRefresh,
-            );
-            _resolvedStream = info;
-            playPath = info.url;
-            mimeType = info.mimeType;
-            durationSec = info.durationSeconds ?? durationSec;
-          }
+      } catch (_) {
+        if (widget.song.isOnline) {
+          // Fallback to direct streaming if caching failed.
+          final info = await YtMusicService.instance.resolveAudioStream(
+            widget.song.videoId!,
+            forceRefresh: forceStreamRefresh,
+          );
+          _resolvedStream = info;
+          playPath = info.url;
+          mimeType = info.mimeType;
+          durationSec = info.durationSeconds ?? durationSec;
+        } else {
+          rethrow;
         }
-        if (!mounted || gen != _loadGeneration) return;
-        if (localPath != null && localPath.isNotEmpty) {
-          playPath = localPath;
-          mimeType = localPath.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
-        }
-      } else {
-        localPath = widget.song.assetAudio;
-        playPath = widget.song.assetAudio;
+      }
+      _detachBgJobListener();
+      if (!mounted || gen != _loadGeneration) return;
+
+      if (localPath != null && localPath.isNotEmpty) {
+        playPath = localPath;
+        mimeType = localPath.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
       }
 
       _localAudioPath = localPath;
@@ -358,11 +373,13 @@ class _GameScreenState extends State<GameScreen>
         widget.song.id,
       );
       if (!mounted || gen != _loadGeneration) return;
-      _prepareProgressNotifier.value = hasCachedMap ? 0.88 : 0.78;
+      _prepareProgressNotifier.value = hasCachedMap ? 0.92 : 0.85;
       _prepareStatusNotifier.value = hasCachedMap
           ? AppLocalizations.of(context).loadingCachedBeats
           : AppLocalizations.of(context).analyzingBeats;
 
+      // Both prepare() and cached getBeatMap() now run instantaneously on
+      // separate Kotlin threads!
       final prepareFuture = AudioService.instance.prepareSong(
         playPath ?? widget.song.assetAudio,
         mimeType: mimeType,
@@ -409,12 +426,14 @@ class _GameScreenState extends State<GameScreen>
         _ticker.start();
       }
     } on YtmException catch (e) {
+      _detachBgJobListener();
       if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _isPreparing = false;
         _prepareError = e.message;
       });
     } catch (_) {
+      _detachBgJobListener();
       if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _isPreparing = false;
@@ -1147,6 +1166,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void dispose() {
     _loadGeneration++;
+    _detachBgJobListener();
     _countdownTimer?.cancel();
     _ticker.dispose();
     _monotonic.stop();
@@ -1553,6 +1573,35 @@ class _GameScreenState extends State<GameScreen>
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.0,
                       color: theme.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Haptics.select();
+                    // Detach UI while letting BackgroundSongService finish downloading & analyzing!
+                    Navigator.of(context).pop();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    side: BorderSide(color: theme.playBg.withValues(alpha: 0.7), width: 1.3),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.open_in_new_rounded,
+                    size: 16,
+                    color: theme.playBg,
+                  ),
+                  label: Text(
+                    l10n.runInBackground,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                      color: theme.playBg,
                     ),
                   ),
                 ),

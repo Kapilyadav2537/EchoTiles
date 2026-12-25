@@ -152,7 +152,10 @@ class DownloadService {
 
   /// Permanently downloads [song] to `/songs/`, adds it to the saved library,
   /// and computes its v2 MIR beat map immediately.
-  Future<String?> downloadSong(SongItem song) async {
+  Future<String?> downloadSong(
+    SongItem song, {
+    bool autoAnalyze = true,
+  }) async {
     final videoId = song.videoId;
     if (videoId == null || videoId.isEmpty) return null;
 
@@ -173,6 +176,7 @@ class DownloadService {
       videoId: videoId,
       targetDir: dir,
       savePermanent: true,
+      autoAnalyze: autoAnalyze,
     );
     _inFlight['perm_$videoId'] = future;
     try {
@@ -338,6 +342,7 @@ class DownloadService {
     required bool savePermanent,
     void Function(double progress)? onProgress,
     bool forceRefreshUrl = false,
+    bool autoAnalyze = true,
   }) async {
     if (savePermanent) _setProgress(videoId, 0.02);
     File? partFile;
@@ -418,13 +423,15 @@ class DownloadService {
         final savedSong = song.copyWith(durationSeconds: durSec);
         await StorageService.addCustomSong(savedSong);
 
-        unawaited(
-          BeatMapService.instance.getBeatMap(
-            savedSong,
-            localAudioPath: finalFile.path,
-            fallbackDurationMs: durSec != null ? durSec * 1000 : null,
-          ),
-        );
+        if (autoAnalyze) {
+          unawaited(
+            BeatMapService.instance.getBeatMap(
+              savedSong,
+              localAudioPath: finalFile.path,
+              fallbackDurationMs: durSec != null ? durSec * 1000 : null,
+            ),
+          );
+        }
         _setProgress(videoId, null);
       } else {
         recentCachedIds.value = {...recentCachedIds.value, videoId};

@@ -177,5 +177,8 @@
       }
     }
   },
-  "overdriveLabel": "OVERDRIVE 2x"
+  "overdriveLabel": "OVERDRIVE 2x",
+  "runInBackground": "RUN IN BACKGROUND",
+  "bgReadyToPlay": "Ready to play! Tap to jump in.",
+  "queuedInBackground": "Preparing in background..."
 }
