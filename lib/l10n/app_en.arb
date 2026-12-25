@@ -206,5 +206,19 @@
   "bluetoothWarning": "Bluetooth earbuds often add 150–300ms delay. Use speakers/wired or calibrate.",
   "calibrationTapPad": "TAP ON BEAT",
   "calibrationSaveOffset": "SAVE OFFSET",
-  "calibrationRetry": "RE-CALIBRATE"
+  "calibrationRetry": "RE-CALIBRATE",
+  "diagnosticsSection": "DIAGNOSTICS",
+  "usageLogToggle": "Local Usage Log",
+  "usageLogHint": "Stored only on device (echotiles_usage.jsonl) — {events} events ({kb} KB).",
+  "@usageLogHint": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "kb": {
+        "type": "String"
+      }
+    }
+  },
+  "clearUsageLog": "Clear local usage log"
 }

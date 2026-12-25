@@ -438,4 +438,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calibrationRetry => 'RE-CALIBRATE';
+
+  @override
+  String get diagnosticsSection => 'DIAGNOSTICS';
+
+  @override
+  String get usageLogToggle => 'Local Usage Log';
+
+  @override
+  String usageLogHint(int events, String kb) {
+    return 'Stored only on device (echotiles_usage.jsonl) — $events events ($kb KB).';
+  }
+
+  @override
+  String get clearUsageLog => 'Clear local usage log';
 }

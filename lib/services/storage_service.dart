@@ -14,6 +14,7 @@ class StorageService {
   static const int maxRecentSongs = 15;
   static const String keyLocale = 'locale_code';
   static const String keyAudioOffsetMs = 'audio_offset_ms';
+  static const String keyUsageLogEnabled = 'usage_log_enabled';
 
   static late SharedPreferences _prefs;
 
@@ -79,6 +80,14 @@ class StorageService {
 
   static Future<void> setAudioOffsetMs(int value) async {
     await _prefs.setInt(keyAudioOffsetMs, value.clamp(-300, 300));
+  }
+
+  static bool getUsageLogEnabled() {
+    return _prefs.getBool(keyUsageLogEnabled) ?? true;
+  }
+
+  static Future<void> setUsageLogEnabled(bool value) async {
+    await _prefs.setBool(keyUsageLogEnabled, value);
   }
 
   /// Last selected difficulty mode for [songId]. All 4 modes are always unlocked!

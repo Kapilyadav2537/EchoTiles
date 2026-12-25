@@ -206,5 +206,19 @@
   "bluetoothWarning": "Gli auricolari Bluetooth aggiungono spesso 150–300ms di ritardo. Usa altoparlanti/cavo o calibra.",
   "calibrationTapPad": "TOCCA A RITMO",
   "calibrationSaveOffset": "SALVA OFFSET",
-  "calibrationRetry": "RICALIBRA"
+  "calibrationRetry": "RICALIBRA",
+  "diagnosticsSection": "DIAGNOSTICA",
+  "usageLogToggle": "Log utilizzo locale",
+  "usageLogHint": "Salvato solo sul dispositivo (echotiles_usage.jsonl) — {events} eventi ({kb} KB).",
+  "@usageLogHint": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "kb": {
+        "type": "String"
+      }
+    }
+  },
+  "clearUsageLog": "Svuota log utilizzo locale"
 }

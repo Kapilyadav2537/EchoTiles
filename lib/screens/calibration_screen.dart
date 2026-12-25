@@ -8,6 +8,7 @@ import '../models/app_theme.dart';
 import '../services/audio_service.dart';
 import '../services/haptics.dart';
 import '../services/storage_service.dart';
+import '../services/usage_log_service.dart';
 
 /// Computes a robust **median** audio/touch offset from signed tap errors
 /// (in ms), discarding the first [warmupTaps] count-in taps when enough
@@ -118,6 +119,10 @@ class _CalibrationScreenState extends State<CalibrationScreen>
   Future<void> _save() async {
     Haptics.select();
     await StorageService.setAudioOffsetMs(_computedOffset);
+    UsageLogService.instance.logCalibration(
+      offsetMs: _computedOffset,
+      tapsCount: _samplesMs.length,
+    );
     if (!mounted) return;
     Navigator.of(context).pop(_computedOffset);
   }

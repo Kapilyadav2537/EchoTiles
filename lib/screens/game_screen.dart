@@ -15,6 +15,7 @@ import '../services/beat_map_service.dart';
 import '../services/download_service.dart';
 import '../services/haptics.dart';
 import '../services/storage_service.dart';
+import '../services/usage_log_service.dart';
 import '../services/ytmusic_service.dart';
 
 class _FrameNotifier extends ChangeNotifier {
@@ -328,6 +329,14 @@ class _GameScreenState extends State<GameScreen>
 
   Future<void> _prepareGame({bool forceStreamRefresh = false}) async {
     final gen = ++_loadGeneration;
+    final loadSw = Stopwatch()..start();
+    final wasAudioCached = widget.song.isOnline
+        ? (DownloadService.instance.isDownloaded(widget.song.videoId) ||
+            DownloadService.instance.isRecentCached(widget.song.videoId))
+        : true;
+    final wasBeatCached =
+        await BeatMapService.instance.hasValidCache(widget.song.id);
+    if (!mounted || gen != _loadGeneration) return;
     _detachBgJobListener();
     _songDurationMs = (widget.song.durationSeconds != null &&
             widget.song.durationSeconds! > 0)
@@ -452,6 +461,15 @@ class _GameScreenState extends State<GameScreen>
         _isPreparing = false;
         _prepareError = null;
       });
+      UsageLogService.instance.logSongLoad(
+        isOnline: widget.song.isOnline,
+        cachedAudio: wasAudioCached,
+        cachedBeatMap: wasBeatCached,
+        totalMs: loadSw.elapsedMilliseconds,
+        bpm: _detectedBpm,
+        notesCount: _chart.length,
+        dropsCount: _dropTimesMs.length,
+      );
 
       _lastTickUs = _monotonic.elapsedMicroseconds;
       if (!_ticker.isActive) {
@@ -459,13 +477,27 @@ class _GameScreenState extends State<GameScreen>
       }
     } on YtmException catch (e) {
       _detachBgJobListener();
+      UsageLogService.instance.logSongLoad(
+        isOnline: widget.song.isOnline,
+        cachedAudio: wasAudioCached,
+        cachedBeatMap: wasBeatCached,
+        totalMs: loadSw.elapsedMilliseconds,
+        error: e.message,
+      );
       if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _isPreparing = false;
         _prepareError = e.message;
       });
-    } catch (_) {
+    } catch (e) {
       _detachBgJobListener();
+      UsageLogService.instance.logSongLoad(
+        isOnline: widget.song.isOnline,
+        cachedAudio: wasAudioCached,
+        cachedBeatMap: wasBeatCached,
+        totalMs: loadSw.elapsedMilliseconds,
+        error: e.toString(),
+      );
       if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _isPreparing = false;
@@ -908,6 +940,25 @@ class _GameScreenState extends State<GameScreen>
       );
     }
     final acc = _computeAccuracyPercent();
+    final avgOff = _signedOffsetsMs.isEmpty
+        ? null
+        : _signedOffsetsMs.reduce((a, b) => a + b) / _signedOffsetsMs.length;
+    UsageLogService.instance.logPlaySession(
+      mode: _mode.id,
+      speedLevel: _speedLevel,
+      score: _score,
+      accuracy: acc,
+      maxCombo: _maxCombo,
+      perfect: _perfectCount,
+      great: _greatCount,
+      good: _goodCount,
+      miss: _missCount,
+      isWin: false,
+      allowMistakes: _allowMistakes,
+      audioOffsetMs: _audioOffsetMs,
+      nativeClock: AudioService.instance.isUsingNativeClock,
+      avgSignedOffsetMs: avgOff,
+    );
     StorageService.setModeHighScore(widget.song.id, _mode, _score).then((isRec) {
       if (mounted && isRec) setState(() => _isNewModeRecord = true);
     });
@@ -928,6 +979,25 @@ class _GameScreenState extends State<GameScreen>
     Haptics.medium();
 
     final acc = _computeAccuracyPercent();
+    final avgOff = _signedOffsetsMs.isEmpty
+        ? null
+        : _signedOffsetsMs.reduce((a, b) => a + b) / _signedOffsetsMs.length;
+    UsageLogService.instance.logPlaySession(
+      mode: _mode.id,
+      speedLevel: _speedLevel,
+      score: _score,
+      accuracy: acc,
+      maxCombo: _maxCombo,
+      perfect: _perfectCount,
+      great: _greatCount,
+      good: _goodCount,
+      miss: _missCount,
+      isWin: true,
+      allowMistakes: _allowMistakes,
+      audioOffsetMs: _audioOffsetMs,
+      nativeClock: AudioService.instance.isUsingNativeClock,
+      avgSignedOffsetMs: avgOff,
+    );
     StorageService.setModeHighScore(widget.song.id, _mode, _score).then((isRec) {
       if (mounted && isRec) setState(() => _isNewModeRecord = true);
     });

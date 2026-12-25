@@ -9,6 +9,7 @@ import 'package:echotiles/screens/how_to_play_screen.dart';
 import 'package:echotiles/services/background_song_service.dart';
 import 'package:echotiles/services/beat_map_service.dart';
 import 'package:echotiles/services/storage_service.dart';
+import 'package:echotiles/services/usage_log_service.dart';
 import 'package:echotiles/services/ytmusic_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -607,6 +608,44 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    test('UsageLogService appends JSONL events locally, respects toggle, and clears', () async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService.init();
+      final tmp = await Directory.systemTemp.createTemp('echotiles_log_test_');
+      addTearDown(() async {
+        UsageLogService.instance.setDirectoryForTesting(null);
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      final logger = UsageLogService.instance;
+      logger.setDirectoryForTesting(tmp);
+
+      logger.logSongLoad(
+        isOnline: true,
+        cachedAudio: false,
+        cachedBeatMap: false,
+        totalMs: 1420,
+        bpm: 124.2,
+        notesCount: 310,
+      );
+      logger.logCalibration(offsetMs: 45, tapsCount: 12);
+      await logger.flushForTesting();
+
+      final stats = await logger.getStats();
+      expect(stats.events, 2);
+      expect(stats.bytes, greaterThan(0));
+
+      // Respects disabled toggle.
+      await StorageService.setUsageLogEnabled(false);
+      logger.logCalibration(offsetMs: 90, tapsCount: 12);
+      await logger.flushForTesting();
+      expect((await logger.getStats()).events, 2);
+
+      // Clear deletes log cleanly.
+      await logger.clearLog();
+      expect((await logger.getStats()).events, 0);
     });
   });
 }

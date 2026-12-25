@@ -3,6 +3,7 @@ import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
 import '../services/haptics.dart';
 import '../services/storage_service.dart';
+import '../services/usage_log_service.dart';
 import 'calibration_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -26,6 +27,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _allowMistakes;
   late bool _fastSpeed;
   late int _audioOffsetMs;
+  late bool _usageLogEnabled;
+  int _logBytes = 0;
+  int _logEvents = 0;
   late AppThemeData _theme;
   late String? _localeCode;
 
@@ -36,8 +40,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _allowMistakes = StorageService.getAllowMistakes();
     _fastSpeed = StorageService.getFastSpeed();
     _audioOffsetMs = StorageService.getAudioOffsetMs();
+    _usageLogEnabled = StorageService.getUsageLogEnabled();
     _theme = widget.appTheme;
     _localeCode = StorageService.getLocaleCode();
+    _refreshLogStats();
+  }
+
+  Future<void> _refreshLogStats() async {
+    final stats = await UsageLogService.instance.getStats();
+    if (!mounted) return;
+    setState(() {
+      _logBytes = stats.bytes;
+      _logEvents = stats.events;
+    });
   }
 
   @override
@@ -473,6 +488,91 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: l10n.langItalian,
                     localeCode: 'it',
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                l10n.diagnosticsSection,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                  color: theme.textMuted,
+                ),
+              ),
+            ),
+            Material(
+              color: theme.cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: theme.border, width: 1.8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 4,
+                    ),
+                    title: Text(
+                      l10n.usageLogToggle,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l10n.usageLogHint(
+                        _logEvents,
+                        (_logBytes / 1024).toStringAsFixed(1),
+                      ),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                    value: _usageLogEnabled,
+                    activeThumbColor: theme.switchActiveColor,
+                    onChanged: (val) {
+                      setState(() => _usageLogEnabled = val);
+                      StorageService.setUsageLogEnabled(val);
+                    },
+                  ),
+                  if (_logEvents > 0) ...[
+                    Divider(
+                      height: 1,
+                      indent: 20,
+                      endIndent: 20,
+                      color: theme.border.withValues(alpha: 0.3),
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      leading: Icon(
+                        Icons.delete_sweep_rounded,
+                        color: theme.textMuted,
+                        size: 20,
+                      ),
+                      title: Text(
+                        l10n.clearUsageLog,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: theme.textSecondary,
+                        ),
+                      ),
+                      onTap: () async {
+                        Haptics.select();
+                        await UsageLogService.instance.clearLog();
+                        await _refreshLogStats();
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

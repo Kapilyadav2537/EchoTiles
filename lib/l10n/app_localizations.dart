@@ -880,6 +880,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'RE-CALIBRATE'**
   String get calibrationRetry;
+
+  /// No description provided for @diagnosticsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'DIAGNOSTICS'**
+  String get diagnosticsSection;
+
+  /// No description provided for @usageLogToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Usage Log'**
+  String get usageLogToggle;
+
+  /// No description provided for @usageLogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored only on device (echotiles_usage.jsonl) — {events} events ({kb} KB).'**
+  String usageLogHint(int events, String kb);
+
+  /// No description provided for @clearUsageLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear local usage log'**
+  String get clearUsageLog;
 }
 
 class _AppLocalizationsDelegate
