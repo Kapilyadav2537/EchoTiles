@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -15,14 +16,16 @@ import android.os.PowerManager
 /**
  * Lightweight Android Foreground Service (`dataSync`) that keeps Echo Tiles
  * alive while songs download and undergo MIR beat analysis in the background
- * (even when the user switches apps or turns off the screen).
+ * (even when the user switches to another app or turns off the screen).
  *
  * Shows a silent, non-intrusive progress notification and holds a timed partial
- * WakeLock that is automatically released as soon as the queue drains.
+ * WakeLock + WifiLock so Android Doze / Wi-Fi power saving will not kill active
+ * downloads or beat analysis while the user is on another app.
  */
 class BackgroundTaskService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var notificationManager: NotificationManager? = null
 
     override fun onCreate() {
@@ -33,7 +36,7 @@ class BackgroundTaskService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ACTION_STOP) {
-            releaseWakeLock()
+            releaseLocks()
             stopForegroundCompat()
             stopSelf()
             return START_NOT_STICKY
@@ -44,7 +47,7 @@ class BackgroundTaskService : Service() {
         val progress = intent.getIntExtra(EXTRA_PROGRESS, 0).coerceIn(0, 100)
         val indeterminate = intent.getBooleanExtra(EXTRA_INDETERMINATE, false)
 
-        acquireWakeLock()
+        acquireLocks()
         val notification = buildNotification(title, text, progress, indeterminate)
 
         try {
@@ -67,10 +70,18 @@ class BackgroundTaskService : Service() {
         return START_NOT_STICKY
     }
 
+    // Required on Android 15/16 (targetSdk 35+) so dataSync timeout stops cleanly
+    // instead of crashing the app with RemoteServiceException.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        releaseLocks()
+        stopForegroundCompat()
+        stopSelf(startId)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        releaseWakeLock()
+        releaseLocks()
         stopForegroundCompat()
         super.onDestroy()
     }
@@ -129,7 +140,7 @@ class BackgroundTaskService : Service() {
         return builder.build()
     }
 
-    private fun acquireWakeLock() {
+    private fun acquireLocks() {
         try {
             if (wakeLock == null) {
                 val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -147,11 +158,34 @@ class BackgroundTaskService : Service() {
                 }
             }
         } catch (_: Exception) {}
+
+        try {
+            if (wifiLock == null) {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm.createWifiLock(mode, "EchoTiles::BackgroundWifiLock").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            wifiLock?.let { wl ->
+                if (!wl.isHeld) wl.acquire()
+            }
+        } catch (_: Exception) {}
     }
 
-    private fun releaseWakeLock() {
+    private fun releaseLocks() {
         try {
             wakeLock?.let { wl ->
+                if (wl.isHeld) wl.release()
+            }
+        } catch (_: Exception) {}
+        try {
+            wifiLock?.let { wl ->
                 if (wl.isHeld) wl.release()
             }
         } catch (_: Exception) {}

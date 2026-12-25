@@ -250,6 +250,10 @@ class BeatMapService {
     return cached != null && cached.isAnalyzed;
   }
 
+  /// Returns the already-computed in-memory beat map (including grid fallback)
+  /// so callers don't accidentally run native MIR twice on the same session.
+  BeatMapData? getMemoryBeatMap(String songId) => _memoryCache[songId];
+
   Future<BeatMapData?> _readCache(String songId) async {
     final mem = _memoryCache[songId];
     if (mem != null &&

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -322,6 +323,11 @@ class DownloadService {
     } catch (_) {}
   }
 
+  static const int _rangeChunkBytes = 1024 * 1024; // 1 MB chunks bypass YouTube CDN 31 KB/s throttle!
+  static const int _maxChunkConcurrency = 2;
+  static const String _downloadUserAgent =
+      'com.google.visionos.youtube/1.02(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; )';
+
   HttpClient? _downloadClient;
 
   HttpClient _getDownloadClient() {
@@ -330,9 +336,61 @@ class DownloadService {
     final c = HttpClient();
     c.connectionTimeout = const Duration(seconds: 10);
     c.idleTimeout = const Duration(seconds: 25);
-    c.maxConnectionsPerHost = 4;
+    c.maxConnectionsPerHost = 6;
+    c.userAgent = _downloadUserAgent;
     _downloadClient = c;
     return c;
+  }
+
+  /// Parses total byte length from a `Content-Range: bytes 0-1048575/4250167` header.
+  int? _parseTotalFromContentRange(String? header) {
+    if (header == null || header.isEmpty) return null;
+    final slash = header.lastIndexOf('/');
+    if (slash < 0 || slash + 1 >= header.length) return null;
+    return int.tryParse(header.substring(slash + 1).trim());
+  }
+
+  /// Fetches a single byte range (`[start, end]` inclusive) using the HTTP
+  /// `Range` header only (~1.5 MB/s vs 31 KB/s on plain GET!).
+  /// NOTE: Never combine `&range=` query param with a `Range` header —
+  /// YouTube CDN applies `Range` on top of the query slice, returning HTTP 416!
+  Future<({List<int> bytes, int? totalBytes, int statusCode, bool isFullBody})>
+      _fetchRangeChunk({
+    required String url,
+    required int start,
+    required int end,
+  }) async {
+    final client = _getDownloadClient();
+    final req = await client.getUrl(Uri.parse(url)).timeout(
+          const Duration(seconds: 12),
+        );
+    req.headers.set('Range', 'bytes=$start-$end');
+    final resp = await req.close().timeout(const Duration(seconds: 12));
+    if (resp.statusCode != 200 && resp.statusCode != 206) {
+      await resp.drain<void>();
+      return (
+        bytes: const <int>[],
+        totalBytes: null,
+        statusCode: resp.statusCode,
+        isFullBody: false,
+      );
+    }
+
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in resp.timeout(const Duration(seconds: 20))) {
+      builder.add(chunk);
+    }
+    final bytes = builder.takeBytes();
+    final total = _parseTotalFromContentRange(
+          resp.headers.value('content-range'),
+        ) ??
+        (resp.statusCode == 200 ? bytes.length : null);
+    return (
+      bytes: bytes,
+      totalBytes: total,
+      statusCode: resp.statusCode,
+      isFullBody: resp.statusCode == 200 && start == 0,
+    );
   }
 
   Future<String?> _fetchToFile({
@@ -348,34 +406,38 @@ class DownloadService {
     File? partFile;
 
     try {
-      // Reuse cached stream URLs and skip the redundant Range probe!
-      // Only refresh if the actual download fails with an HTTP error.
-      YtmStreamInfo? info;
-      HttpClientResponse? resp;
-      for (int attempt = 0; attempt < 2; attempt++) {
-        final force = forceRefreshUrl || attempt == 1;
-        info = await YtMusicService.instance.resolveAudioStream(
+      // Resolve stream URL (reuses cache unless forceRefreshUrl is set).
+      YtmStreamInfo streamInfo = await YtMusicService.instance.resolveAudioStream(
+        videoId,
+        forceRefresh: forceRefreshUrl,
+        verifyReachable: false,
+      );
+
+      // Probe & fetch chunk 0 via byte-range (bypasses YouTube's 31 KB/s plain GET throttle!).
+      ({List<int> bytes, int? totalBytes, int statusCode, bool isFullBody})
+          first = await _fetchRangeChunk(
+        url: streamInfo.url,
+        start: 0,
+        end: _rangeChunkBytes - 1,
+      );
+
+      // If cached URL expired/403, refresh once and retry immediately!
+      if (first.statusCode != 200 && first.statusCode != 206) {
+        YtMusicService.instance.invalidateStream(videoId);
+        streamInfo = await YtMusicService.instance.resolveAudioStream(
           videoId,
-          forceRefresh: force,
+          forceRefresh: true,
           verifyReachable: false,
         );
-        final client = _getDownloadClient();
-        final req = await client.getUrl(Uri.parse(info.url)).timeout(
-              const Duration(seconds: 12),
-            );
-        final r = await req.close().timeout(const Duration(seconds: 12));
-        if (r.statusCode >= 200 && r.statusCode < 300) {
-          resp = r;
-          break;
-        }
-        await r.drain<void>();
-        YtMusicService.instance.invalidateStream(videoId);
-        if (attempt == 1) {
-          throw YtmException('Download failed (HTTP ${r.statusCode})');
+        first = await _fetchRangeChunk(
+          url: streamInfo.url,
+          start: 0,
+          end: _rangeChunkBytes - 1,
+        );
+        if (first.statusCode != 200 && first.statusCode != 206) {
+          throw YtmException('Download failed (HTTP ${first.statusCode})');
         }
       }
-      final streamInfo = info!;
-      final downloadResp = resp!;
 
       final ext = streamInfo.mimeType.contains('webm') ? 'webm' : 'm4a';
       final finalFile = File('${targetDir.path}/$videoId.$ext');
@@ -385,23 +447,63 @@ class DownloadService {
         await partFile.delete();
       }
 
-      final totalBytes = downloadResp.contentLength > 0 ? downloadResp.contentLength : -1;
-      int received = 0;
-      double lastReported = 0.0;
+      final totalBytes = first.totalBytes ?? streamInfo.contentLength ?? 0;
       final sink = partFile.openWrite();
+      sink.add(first.bytes);
+      int received = first.bytes.length;
 
-      await for (final chunk in downloadResp.timeout(const Duration(seconds: 25))) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (totalBytes > 0) {
-          final pct = received / totalBytes;
-          if (pct - lastReported >= 0.03 || pct >= 0.99) {
-            lastReported = pct;
+      if (totalBytes > 0) {
+        final pct = (received / totalBytes).clamp(0.02, 0.99);
+        if (savePermanent) _setProgress(videoId, pct * 0.96);
+        onProgress?.call(pct);
+      }
+
+      // Fetch remaining 1 MB chunks in small parallel batches (2x) in order!
+      if (!first.isFullBody && totalBytes > received) {
+        final ranges = <({int start, int end})>[];
+        int cursor = received;
+        while (cursor < totalBytes) {
+          final end = (cursor + _rangeChunkBytes - 1) < (totalBytes - 1)
+              ? (cursor + _rangeChunkBytes - 1)
+              : (totalBytes - 1);
+          ranges.add((start: cursor, end: end));
+          cursor = end + 1;
+        }
+
+        for (int i = 0; i < ranges.length; i += _maxChunkConcurrency) {
+          final batch = ranges.skip(i).take(_maxChunkConcurrency).toList();
+          final results = await Future.wait(
+            batch.map((r) async {
+              for (int attempt = 0; attempt < 2; attempt++) {
+                final res = await _fetchRangeChunk(
+                  url: streamInfo.url,
+                  start: r.start,
+                  end: r.end,
+                );
+                if (res.statusCode == 200 || res.statusCode == 206) {
+                  return res;
+                }
+                if (attempt == 1) {
+                  throw YtmException(
+                    'Download chunk failed (HTTP ${res.statusCode})',
+                  );
+                }
+              }
+              throw const YtmException('Download chunk failed.');
+            }),
+          );
+          for (final res in results) {
+            sink.add(res.bytes);
+            received += res.bytes.length;
+          }
+          if (totalBytes > 0) {
+            final pct = (received / totalBytes).clamp(0.02, 0.99);
             if (savePermanent) _setProgress(videoId, pct * 0.96);
             onProgress?.call(pct);
           }
         }
       }
+
       await sink.flush();
       await sink.close();
 

@@ -83,7 +83,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const double _targetLineFactor = 0.80;
   static const double _tapTileHeightFactor = 0.135;
 
@@ -178,6 +178,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
     _allowMistakes = StorageService.getAllowMistakes();
@@ -283,6 +284,17 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Auto-pause active gameplay when switching to another app, while leaving
+    // BackgroundSongService downloads & beat analysis running uninterrupted!
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden) &&
+        (_status == GameStatus.playing || _status == GameStatus.countdown)) {
+      _pauseGame();
+    }
+  }
+
   void _detachBgJobListener() {
     final listener = _bgJobListener;
     if (listener != null) {
@@ -314,6 +326,15 @@ class _GameScreenState extends State<GameScreen>
       String? mimeType;
       int? durationSec = widget.song.durationSeconds;
 
+      // Capture localized labels before async callbacks so popping back to Home
+      // never looks up a deactivated BuildContext.
+      final fetchingLabel = mounted
+          ? AppLocalizations.of(context).fetchingSong
+          : 'FETCHING SONG FOR BEAT SYNC...';
+      final analyzingLabel = mounted
+          ? AppLocalizations.of(context).analyzingBeats
+          : 'ANALYZING BEATS & INSTRUMENTS...';
+
       // Mirror live progress from the app-wide BackgroundSongService so
       // leaving this screen keeps downloading & analyzing uninterrupted!
       void listener() {
@@ -321,12 +342,11 @@ class _GameScreenState extends State<GameScreen>
         final job = BackgroundSongService.instance.jobFor(widget.song.id);
         if (job == null) return;
         _prepareProgressNotifier.value = job.progress.clamp(0.05, 0.96);
-        final l10n = AppLocalizations.of(context);
         if (job.stage == SongJobStage.downloading) {
           _prepareStatusNotifier.value =
-              '${l10n.fetchingSong} ${(job.progress * 100).round()}%';
+              '$fetchingLabel ${(job.progress * 100).round()}%';
         } else if (job.stage == SongJobStage.analyzing) {
-          _prepareStatusNotifier.value = l10n.analyzingBeats;
+          _prepareStatusNotifier.value = analyzingLabel;
         }
       }
 
@@ -378,17 +398,20 @@ class _GameScreenState extends State<GameScreen>
           ? AppLocalizations.of(context).loadingCachedBeats
           : AppLocalizations.of(context).analyzingBeats;
 
-      // Both prepare() and cached getBeatMap() now run instantaneously on
-      // separate Kotlin threads!
+      // Both prepare() and cached getBeatMap() run instantaneously on separate
+      // Kotlin threads — reuse in-memory beat map so MIR never runs twice!
       final prepareFuture = AudioService.instance.prepareSong(
         playPath ?? widget.song.assetAudio,
         mimeType: mimeType,
       );
-      final beatMapFuture = BeatMapService.instance.getBeatMap(
-        widget.song,
-        localAudioPath: localPath,
-        fallbackDurationMs: _songDurationMs.round(),
-      );
+      final cachedMem = BeatMapService.instance.getMemoryBeatMap(widget.song.id);
+      final beatMapFuture = cachedMem != null
+          ? Future.value(cachedMem)
+          : BeatMapService.instance.getBeatMap(
+              widget.song,
+              localAudioPath: localPath,
+              fallbackDurationMs: _songDurationMs.round(),
+            );
 
       final results = await Future.wait([prepareFuture, beatMapFuture]);
       if (!mounted || gen != _loadGeneration) return;
@@ -1165,6 +1188,7 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _loadGeneration++;
     _detachBgJobListener();
     _countdownTimer?.cancel();

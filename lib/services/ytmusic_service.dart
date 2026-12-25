@@ -150,6 +150,7 @@ class YtmStreamInfo {
   final String mimeType;
   final int itag;
   final int? bitrate;
+  final int? contentLength;
   final int? durationSeconds;
   final DateTime expiresAt;
   final String sourceLabel;
@@ -162,6 +163,7 @@ class YtmStreamInfo {
     required this.expiresAt,
     required this.sourceLabel,
     this.bitrate,
+    this.contentLength,
     this.durationSeconds,
   });
 
@@ -1058,6 +1060,7 @@ class YtMusicService {
       mimeType: mimeType,
       itag: _asInt(chosen['itag']) ?? 0,
       bitrate: _asInt(chosen['bitrate']),
+      contentLength: _asInt(chosen['contentLength']),
       durationSeconds: lengthSec,
       expiresAt: DateTime.now().add(Duration(seconds: expiresInSec)),
       sourceLabel: profile.label,
