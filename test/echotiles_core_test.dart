@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:echotiles/l10n/app_localizations.dart';
 import 'package:echotiles/models/app_theme.dart';
 import 'package:echotiles/models/game_models.dart';
+import 'package:echotiles/screens/calibration_screen.dart';
 import 'package:echotiles/screens/how_to_play_screen.dart';
 import 'package:echotiles/services/background_song_service.dart';
 import 'package:echotiles/services/beat_map_service.dart';
@@ -272,10 +273,10 @@ void main() {
       expect(detailed.instrumentCounts[InstrumentType.kick], greaterThanOrEqualTo(1));
     });
 
-    test('v4 BeatMapData round-trips JSON cleanly with 3-band energy streams', () {
+    test('v5 BeatMapData round-trips JSON cleanly with 3-band energy streams', () {
       const original = BeatMapData(
         schemaVersion: BeatMapData.currentSchemaVersion,
-        songId: 'json_v4',
+        songId: 'json_v5',
         durationMs: 180000,
         bpm: 128.4,
         tempoConfidence: 0.87,
@@ -293,7 +294,7 @@ void main() {
         highEnergy: [0.2, 0.6, 0.9],
       );
       final parsed = BeatMapData.fromJson(original.toJson());
-      expect(parsed.schemaVersion, 4);
+      expect(parsed.schemaVersion, 5);
       expect(parsed.bpm, closeTo(128.4, 0.01));
       expect(parsed.downbeatPhase, 2);
       expect(parsed.lowEnergy, [0.9, 0.5, 0.7]);
@@ -546,6 +547,33 @@ void main() {
         missText.style?.color?.computeLuminance(),
         lessThan(0.35),
       );
+    });
+
+    test('computeCalibratedOffsetMs trims outliers, rounds to 5ms, and clamps', () {
+      expect(computeCalibratedOffsetMs(const []), 0);
+      // Outlier +240 and -100 trimmed out -> mean of [118, 120, 122, 124, 120, 119] ≈ 120.5 -> 120ms
+      expect(
+        computeCalibratedOffsetMs(const [-100, 118, 120, 122, 124, 120, 119, 240]),
+        120,
+      );
+      // Clamps strictly to -300..+300ms for Bluetooth range
+      expect(computeCalibratedOffsetMs(const [500, 500, 500, 500, 500]), 300);
+      expect(computeCalibratedOffsetMs(const [-450, -450, -450, -450, -450]), -300);
+    });
+
+    testWidgets('CalibrationScreen renders cleanly on Studio Light theme',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppThemes.clean.toMaterialTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const CalibrationScreen(appTheme: AppThemes.clean),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('TAP ON BEAT'), findsOneWidget);
+      expect(find.textContaining('Bluetooth'), findsOneWidget);
     });
   });
 }

@@ -61,6 +61,9 @@ class MainActivity : FlutterActivity() {
             onComplete = {
                 ch.invokeMethod("onComplete", null)
             },
+            onAudioFocusLost = {
+                ch.invokeMethod("onAudioFocusLost", null)
+            },
         )
 
         ch.setMethodCallHandler { call, result ->

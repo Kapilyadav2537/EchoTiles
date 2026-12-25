@@ -826,6 +826,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preparing in background...'**
   String get queuedInBackground;
+
+  /// No description provided for @tapToCalibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'TAP TO CALIBRATE SYNC'**
+  String get tapToCalibrate;
+
+  /// No description provided for @calibrationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AUDIO SYNC'**
+  String get calibrationTitle;
+
+  /// No description provided for @calibrationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the pad right when the ring hits the center dot (120 BPM).'**
+  String get calibrationHint;
+
+  /// No description provided for @calibrationSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated offset: {offset}ms'**
+  String calibrationSaved(String offset);
+
+  /// No description provided for @calibrationProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap on the beat: {current}/{total}'**
+  String calibrationProgress(int current, int total);
+
+  /// No description provided for @bluetoothWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth earbuds often add 150–300ms delay. Use speakers/wired or calibrate.'**
+  String get bluetoothWarning;
+
+  /// No description provided for @calibrationTapPad.
+  ///
+  /// In en, this message translates to:
+  /// **'TAP ON BEAT'**
+  String get calibrationTapPad;
+
+  /// No description provided for @calibrationSaveOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'SAVE OFFSET'**
+  String get calibrationSaveOffset;
+
+  /// No description provided for @calibrationRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'RE-CALIBRATE'**
+  String get calibrationRetry;
 }
 
 class _AppLocalizationsDelegate

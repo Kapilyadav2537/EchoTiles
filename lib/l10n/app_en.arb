@@ -180,5 +180,31 @@
   "overdriveLabel": "OVERDRIVE 2x",
   "runInBackground": "RUN IN BACKGROUND",
   "bgReadyToPlay": "Ready to play! Tap to jump in.",
-  "queuedInBackground": "Preparing in background..."
+  "queuedInBackground": "Preparing in background...",
+  "tapToCalibrate": "TAP TO CALIBRATE SYNC",
+  "calibrationTitle": "AUDIO SYNC",
+  "calibrationHint": "Tap the pad right when the ring hits the center dot (120 BPM).",
+  "calibrationSaved": "Estimated offset: {offset}ms",
+  "@calibrationSaved": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "calibrationProgress": "Tap on the beat: {current}/{total}",
+  "@calibrationProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bluetoothWarning": "Bluetooth earbuds often add 150–300ms delay. Use speakers/wired or calibrate.",
+  "calibrationTapPad": "TAP ON BEAT",
+  "calibrationSaveOffset": "SAVE OFFSET",
+  "calibrationRetry": "RE-CALIBRATE"
 }

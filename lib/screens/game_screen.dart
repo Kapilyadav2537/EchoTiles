@@ -165,6 +165,7 @@ class _GameScreenState extends State<GameScreen>
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<void>? _completeSub;
+  StreamSubscription<void>? _focusLostSub;
   StreamSubscription<PlayerState>? _stateSub;
 
   Size _screenSize = Size.zero;
@@ -245,6 +246,14 @@ class _GameScreenState extends State<GameScreen>
       if (mounted && _status == GameStatus.playing) {
         _songAudioFinished = true;
         _progressNotifier.value = 1.0;
+      }
+    });
+
+    // Auto-pause cleanly when Android interrupts audio (phone call, alarm, Spotify).
+    _focusLostSub = AudioService.instance.onAudioFocusLost.listen((_) {
+      if (mounted &&
+          (_status == GameStatus.playing || _status == GameStatus.countdown)) {
+        _pauseGame();
       }
     });
 
@@ -1086,7 +1095,26 @@ class _GameScreenState extends State<GameScreen>
       hitTile.isHit = true;
     }
 
-    // Instrument-matched tactile haptics so you FEEL the drums in your hands!
+    // Instrument-matched tactile haptics + milestone shockwave rings every 50 combo!
+    if (_combo > 0 && _combo % 50 == 0) {
+      final sw = _screenSize.width > 0 ? _screenSize.width : 400.0;
+      final sh = _screenSize.height > 0 ? _screenSize.height : 800.0;
+      _particles.add(
+        _Particle(
+          x: sw / 2,
+          y: sh * _targetLineFactor,
+          vx: 0,
+          vy: 0,
+          size: 24,
+          maxLife: 0.52,
+          color: _overdriveActive
+              ? const Color(0xFFFF2E97)
+              : const Color(0xFFFFD166),
+          isRing: true,
+        ),
+      );
+      _shakeIntensity = max(_shakeIntensity, 3.2);
+    }
     if (hitTile.instrument == InstrumentType.kick ||
         justEnteredFever ||
         justEnteredOverdrive) {
@@ -1199,6 +1227,7 @@ class _GameScreenState extends State<GameScreen>
     _durationSub?.cancel();
     _positionSub?.cancel();
     _completeSub?.cancel();
+    _focusLostSub?.cancel();
     _stateSub?.cancel();
     _frameNotifier.dispose();
     _scoreNotifier.dispose();
@@ -2680,6 +2709,15 @@ class _GameTilesPainter extends CustomPainter {
         canvas.drawCircle(headCenter, radius, _fillPaint);
         _fillPaint.color = tile.isHolding ? Colors.white : appTheme.tileColor;
         canvas.drawCircle(headCenter, radius * 0.45, _fillPaint);
+        // High-contrast top release cap improves hold-note readability at fast speeds.
+        _linePaint
+          ..color = appTheme.tileBorder.withValues(alpha: tile.isHolding ? 0.95 : 0.72)
+          ..strokeWidth = 3.0;
+        canvas.drawLine(
+          Offset(tileX + 6, tileTopPx + 3),
+          Offset(tileX + tileW - 6, tileTopPx + 3),
+          _linePaint,
+        );
       } else {
         // Instrument-driven glow & colors
         Color topColor = appTheme.tileColor;

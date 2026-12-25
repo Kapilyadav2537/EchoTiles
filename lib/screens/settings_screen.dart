@@ -3,6 +3,7 @@ import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
 import '../services/haptics.dart';
 import '../services/storage_service.dart';
+import 'calibration_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppThemeData appTheme;
@@ -286,6 +287,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         setState(() => _audioOffsetMs = rounded);
                         StorageService.setAudioOffsetMs(rounded);
                       },
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.bluetoothWarning,
+                      style: TextStyle(
+                        color: const Color(0xFFF59E0B),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        Haptics.select();
+                        final updated = await Navigator.of(context).push<int>(
+                          MaterialPageRoute(
+                            builder: (_) => CalibrationScreen(appTheme: theme),
+                          ),
+                        );
+                        if (updated != null && mounted) {
+                          setState(() => _audioOffsetMs = updated);
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        side: BorderSide(color: theme.playBg, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: Icon(
+                        Icons.touch_app_rounded,
+                        size: 18,
+                        color: theme.playBg,
+                      ),
+                      label: Text(
+                        l10n.tapToCalibrate,
+                        style: TextStyle(
+                          color: theme.playBg,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),

@@ -26,12 +26,13 @@ import kotlin.math.sqrt
  * on-device analysis (~3–10x faster than v3 with cleaner onset contrast):
  * 1. Exact sample-rate tracking (`INFO_OUTPUT_FORMAT_CHANGED`) + internal linear
  *    resampling to 22,050 Hz (standard librosa/madmom analysis rate).
- * 2. 512-pt Hann-windowed STFT with hop = 256 (~11.61 ms hop, 43.07 Hz bin spacing).
+ * 2. 1024-pt Hann-windowed STFT with hop = 256 (~11.61 ms hop, 21.53 Hz bin spacing).
  * 3. Deduplicated log-frequency filterbank (35 Hz – 10.5 kHz) — skips duplicate
  *    `(lo, hi)` FFT bin pairs so low-frequency bins aren't oversampled into HPSS.
- * 4. FitzGerald (2010) Harmonic-Percussive Source Separation (HPSS) via
- *    7-tap median filtering across time (~81 ms horizontal span) and frequency
- *    (7 unique bands vertical) with soft Wiener masks.
+ * 4. FitzGerald (2010) / librosa-style asymmetric HPSS with 11-tap horizontal
+ *    median (~128 ms harmonic window), 7-tap vertical median (7 unique bands
+ *    percussive), and margin-weighted Wiener masking (`marginP = 1.4`) to suppress
+ *    vocal/reverb leakage into drums.
  * 5. Dual onset engines:
  *    - Percussive SuperFlux (Böck & Widmer, 2013) with ±1 band max-filter
  *      vibrato suppression -> nails kick, snare, clap, hi-hat.
@@ -50,11 +51,14 @@ import kotlin.math.sqrt
 object AudioMirEngine {
 
     private const val ANALYSIS_SR = 22050
-    private const val FFT_SIZE = 512
-    private const val HOP_SIZE = 256 // ~11.61 ms hop @ 22,050 Hz (43.07 Hz bin spacing)
+    private const val FFT_SIZE = 1024
+    private const val HOP_SIZE = 256 // ~11.61 ms hop @ 22,050 Hz (21.53 Hz bin spacing, 75% overlap!)
     private const val HALF_FFT = FFT_SIZE / 2
-    private const val HPSS_WIN = 7 // 7-tap median (~81 ms horizontal, 7 unique bands vertical)
-    private const val HPSS_HALF = HPSS_WIN / 2
+    private const val HPSS_TIME_WIN = 11 // 11-tap horizontal median (~128 ms harmonic span)
+    private const val HPSS_TIME_HALF = HPSS_TIME_WIN / 2
+    private const val HPSS_FREQ_WIN = 7  // 7-tap vertical median (7 unique bands percussive)
+    private const val HPSS_FREQ_HALF = HPSS_FREQ_WIN / 2
+    private const val HPSS_PERC_MARGIN = 1.4f
     private const val MAX_ANALYZE_SECONDS = 540.0
 
     // Shared instrument IDs with Dart BeatMapService
@@ -69,7 +73,7 @@ object AudioMirEngine {
     }
 
     private val bitReverse = IntArray(FFT_SIZE).also { table ->
-        val bits = 9 // log2(512)
+        val bits = 10 // log2(1024)
         for (i in 0 until FFT_SIZE) {
             var x = i
             var r = 0
@@ -268,9 +272,10 @@ object AudioMirEngine {
 
                 fftInPlace(fftRe, fftIm)
 
-                // Complex-domain phase deviation (focused on harmonic melody range: ~120 Hz – 4.5 kHz)
-                val cdLo = 3 // ~129 Hz
-                val cdHi = min(HALF_FFT - 2, 108) // ~4650 Hz
+                // Complex-domain phase deviation (focused on harmonic melody range: ~125 Hz – 4.65 kHz)
+                val hzPerBin = ANALYSIS_SR.toDouble() / FFT_SIZE
+                val cdLo = max(1, (125.0 / hzPerBin).roundToInt())
+                val cdHi = min(HALF_FFT - 2, (4650.0 / hzPerBin).roundToInt())
                 var cdSum = 0.0
                 for (k in 1 until HALF_FFT) {
                     val r = fftRe[k]
@@ -448,7 +453,8 @@ object AudioMirEngine {
             val complexOdf = robustNormalize(rawComplex)
 
             // =================================================================
-            // STEP 1: FitzGerald (2010) HPSS via 7-tap Median Filtering
+            // STEP 1: Asymmetric FitzGerald (2010) / librosa HPSS
+            //         (11-tap horizontal ~128 ms, 7-tap vertical, marginP = 1.4)
             // =================================================================
             val kickP = FloatArray(frameCount)
             val bassH = FloatArray(frameCount)
@@ -458,13 +464,13 @@ object AudioMirEngine {
             val lowEnergyFrame = FloatArray(frameCount)
             val midEnergyFrame = FloatArray(frameCount)
             val highEnergyFrame = FloatArray(frameCount)
-            val melodyPitchFrame = FloatArray(frameCount) // 0..1 drum-free pitch contour!
+            val melodyPitchFrame = FloatArray(frameCount) // 0..1 harmonic spectral centroid!
 
             val prevP = FloatArray(NUM_BANDS)
             val prevPMax = FloatArray(NUM_BANDS)
             val prevH = FloatArray(NUM_BANDS)
-            val tmpH = FloatArray(HPSS_WIN)
-            val tmpP = FloatArray(HPSS_WIN)
+            val tmpH = FloatArray(HPSS_TIME_WIN)
+            val tmpP = FloatArray(HPSS_FREQ_WIN)
             val curP = FloatArray(NUM_BANDS)
             val curH = FloatArray(NUM_BANDS)
 
@@ -476,25 +482,26 @@ object AudioMirEngine {
                 for (b in 0 until NUM_BANDS) {
                     val x = specFlat[tBase + b]
                     // Horizontal median across time -> Harmonic H(t, b)
-                    for (k in 0 until HPSS_WIN) {
-                        val tt = (t + k - HPSS_HALF).coerceIn(0, frameCount - 1)
+                    for (k in 0 until HPSS_TIME_WIN) {
+                        val tt = (t + k - HPSS_TIME_HALF).coerceIn(0, frameCount - 1)
                         tmpH[k] = specFlat[tt * NUM_BANDS + b]
                     }
-                    val hMed = median7(tmpH)
+                    val hMed = medianInPlace(tmpH, HPSS_TIME_WIN)
 
                     // Vertical median across frequency -> Percussive P(t, b)
-                    for (k in 0 until HPSS_WIN) {
-                        val bb = (b + k - HPSS_HALF).coerceIn(0, NUM_BANDS - 1)
+                    for (k in 0 until HPSS_FREQ_WIN) {
+                        val bb = (b + k - HPSS_FREQ_HALF).coerceIn(0, NUM_BANDS - 1)
                         tmpP[k] = specFlat[tBase + bb]
                     }
-                    val pMed = median7(tmpP)
+                    val pMed = medianInPlace(tmpP, HPSS_FREQ_WIN)
 
-                    // Soft Wiener-style masks
+                    // Exact librosa-style margin-weighted soft Wiener masks:
+                    // marginP > 1 suppresses harmonic/vocal leakage from drums!
                     val h2 = hMed * hMed
                     val p2 = pMed * pMed
-                    val denom = h2 + p2 + 1e-6f
-                    val xH = x * (h2 / denom)
-                    val xP = x * (p2 / denom)
+                    val hmP = (HPSS_PERC_MARGIN * hMed)
+                    val xH = x * (h2 / (h2 + p2 + 1e-6f))
+                    val xP = x * (p2 / (hmP * hmP + p2 + 1e-6f))
                     curH[b] = xH
                     curP[b] = xP
 
@@ -926,9 +933,9 @@ object AudioMirEngine {
         return reversed
     }
 
-    /** Fast insertion-sort median for 7-element HPSS window (zero allocations). */
-    private fun median7(a: FloatArray): Float {
-        for (i in 1 until 7) {
+    /** Fast zero-allocation insertion-sort median for small odd HPSS windows. */
+    private fun medianInPlace(a: FloatArray, len: Int): Float {
+        for (i in 1 until len) {
             val v = a[i]
             var j = i - 1
             while (j >= 0 && a[j] > v) {
@@ -937,7 +944,7 @@ object AudioMirEngine {
             }
             a[j + 1] = v
         }
-        return a[3]
+        return a[len ushr 1]
     }
 
     private fun gaussianSmooth(input: FloatArray, sigma: Double): FloatArray {

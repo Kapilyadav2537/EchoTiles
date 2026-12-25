@@ -9,9 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import '../models/game_models.dart';
 
 class BeatMapData {
-  /// Schema v4: Fast HOP=256 / 36-band HPSS + baseline-subtracted Complex-Domain Phase
-  /// + 3-band live energy curves + DJ drop detection.
-  static const int currentSchemaVersion = 4;
+  /// Schema v5: FFT=1024 / HOP=256 (21.53 Hz bin spacing), deduplicated log bands,
+  /// asymmetric HPSS (11x7, marginP=1.4), floor-subtracted complex phase, DJ drops.
+  static const int currentSchemaVersion = 5;
 
   final int schemaVersion;
   final String songId;
@@ -242,7 +242,7 @@ class BeatMapService {
 
   Future<File> _cacheFileFor(String songId) async {
     final dir = await _beatMapDir();
-    return File('${dir.path}/${_safeFileName(songId)}_v4.json');
+    return File('${dir.path}/${_safeFileName(songId)}_v5.json');
   }
 
   Future<bool> hasValidCache(String songId) async {
@@ -291,7 +291,7 @@ class BeatMapService {
     try {
       final dir = await _beatMapDir();
       final base = _safeFileName(songId);
-      for (final suffix in const ['.json', '_v2.json', '_v3.json', '_v4.json']) {
+      for (final suffix in const ['.json', '_v2.json', '_v3.json', '_v4.json', '_v5.json']) {
         final f = File('${dir.path}/$base$suffix');
         if (await f.exists()) await f.delete();
       }
@@ -307,8 +307,8 @@ class BeatMapService {
         if (entity is! File) continue;
         final name = entity.uri.pathSegments.last;
         if (!name.startsWith('ytm_')) continue;
-        // Strip `_v4.json` / `_v3.json` / `_v2.json` / `.json` suffix to recover videoId.
-        final base = name.replaceFirst(RegExp(r'(_v[234])?\.json$'), '');
+        // Strip `_v5.json` / `_v4.json` / `_v3.json` / `_v2.json` / `.json` suffix to recover videoId.
+        final base = name.replaceFirst(RegExp(r'(_v[2345])?\.json$'), '');
         if (!base.startsWith('ytm_')) continue;
         final videoId = base.substring(4);
         if (!validOnlineVideoIds.contains(videoId)) {

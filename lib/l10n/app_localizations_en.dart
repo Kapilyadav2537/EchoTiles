@@ -405,4 +405,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queuedInBackground => 'Preparing in background...';
+
+  @override
+  String get tapToCalibrate => 'TAP TO CALIBRATE SYNC';
+
+  @override
+  String get calibrationTitle => 'AUDIO SYNC';
+
+  @override
+  String get calibrationHint =>
+      'Tap the pad right when the ring hits the center dot (120 BPM).';
+
+  @override
+  String calibrationSaved(String offset) {
+    return 'Estimated offset: ${offset}ms';
+  }
+
+  @override
+  String calibrationProgress(int current, int total) {
+    return 'Tap on the beat: $current/$total';
+  }
+
+  @override
+  String get bluetoothWarning =>
+      'Bluetooth earbuds often add 150–300ms delay. Use speakers/wired or calibrate.';
+
+  @override
+  String get calibrationTapPad => 'TAP ON BEAT';
+
+  @override
+  String get calibrationSaveOffset => 'SAVE OFFSET';
+
+  @override
+  String get calibrationRetry => 'RE-CALIBRATE';
 }

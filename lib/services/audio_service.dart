@@ -22,6 +22,8 @@ class AudioService {
   final AudioPlayer _musicPlayer = AudioPlayer();
   final StreamController<void> _completeController =
       StreamController<void>.broadcast();
+  final StreamController<void> _focusLostController =
+      StreamController<void>.broadcast();
 
   Duration? _currentDuration;
   String? _preparedPath;
@@ -36,6 +38,7 @@ class AudioService {
   Stream<Duration> get onDurationChanged => _musicPlayer.onDurationChanged;
   Stream<Duration> get onPositionChanged => _musicPlayer.onPositionChanged;
   Stream<void> get onPlayerComplete => _completeController.stream;
+  Stream<void> get onAudioFocusLost => _focusLostController.stream;
   Stream<PlayerState> get onPlayerStateChanged =>
       _musicPlayer.onPlayerStateChanged;
   Stream<String> get onLog => _musicPlayer.onLog;
@@ -65,6 +68,9 @@ class AudioService {
         if (call.method == 'onComplete' && _usingNative) {
           _playerState = PlayerState.completed;
           _completeController.add(null);
+        } else if (call.method == 'onAudioFocusLost' && _usingNative) {
+          _playerState = PlayerState.paused;
+          _focusLostController.add(null);
         }
       });
     }
@@ -293,6 +299,7 @@ class AudioService {
   Future<void> dispose() async {
     await stopSong(clearPrepared: true);
     await _completeController.close();
+    await _focusLostController.close();
     await _musicPlayer.dispose();
   }
 }

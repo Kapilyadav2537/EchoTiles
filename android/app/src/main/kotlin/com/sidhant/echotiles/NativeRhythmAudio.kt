@@ -2,7 +2,9 @@ package com.sidhant.echotiles
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.MediaCodec
@@ -25,8 +27,20 @@ import kotlin.math.max
 class NativeRhythmAudio(
     private val context: Context,
     private val onComplete: () -> Unit,
+    private val onAudioFocusLost: () -> Unit = {},
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
+        ) {
+            pause()
+            mainHandler.post { onAudioFocusLost() }
+        }
+    }
     private val lock = Object()
 
     @Volatile private var preparedPath: String? = null
@@ -87,9 +101,46 @@ class NativeRhythmAudio(
         }
     }
 
+    private fun requestAudioFocus() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build(),
+                    )
+                    .setOnAudioFocusChangeListener(focusListener)
+                    .build()
+                    .also { focusRequest = it }
+                audioManager.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.requestAudioFocus(
+                    focusListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN,
+                )
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun abandonAudioFocus() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(focusListener)
+            }
+        } catch (_: Exception) {}
+    }
+
     fun playFromStart() {
         val path = preparedPath ?: return
         stopPlaybackThreadOnly()
+        requestAudioFocus()
         stopRequested.set(false)
         isPaused = false
         isRunning = true
@@ -114,6 +165,7 @@ class NativeRhythmAudio(
     fun resume() {
         synchronized(lock) {
             if (!isRunning || !isPaused) return
+            requestAudioFocus()
             isPaused = false
             try {
                 audioTrack?.play()
@@ -124,6 +176,7 @@ class NativeRhythmAudio(
 
     fun stop() {
         stopPlaybackThreadOnly()
+        abandonAudioFocus()
         synchronized(lock) {
             isRunning = false
             isPaused = false

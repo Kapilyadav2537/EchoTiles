@@ -180,5 +180,31 @@
   "overdriveLabel": "OVERDRIVE 2x",
   "runInBackground": "ESEGUI IN BACKGROUND",
   "bgReadyToPlay": "Pronta! Tocca per giocare.",
-  "queuedInBackground": "Preparazione in background..."
+  "queuedInBackground": "Preparazione in background...",
+  "tapToCalibrate": "TOCCA PER CALIBRARE",
+  "calibrationTitle": "SINCRONIA AUDIO",
+  "calibrationHint": "Tocca il pad quando l'anello raggiunge il centro (120 BPM).",
+  "calibrationSaved": "Offset stimato: {offset}ms",
+  "@calibrationSaved": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "calibrationProgress": "Tocca a ritmo: {current}/{total}",
+  "@calibrationProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bluetoothWarning": "Gli auricolari Bluetooth aggiungono spesso 150–300ms di ritardo. Usa altoparlanti/cavo o calibra.",
+  "calibrationTapPad": "TOCCA A RITMO",
+  "calibrationSaveOffset": "SALVA OFFSET",
+  "calibrationRetry": "RICALIBRA"
 }

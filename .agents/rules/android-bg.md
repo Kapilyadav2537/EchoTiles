@@ -14,4 +14,6 @@ description: Android background execution (dataSync/WorkManager, API 34+ WifiLoc
   - Android 14 CDD targets `±2 ms` for `AudioTrack.getTimestamp()` on conforming paths — do not claim universal sub-2ms lock on all hardware. Bluetooth A2DP latency is external and handled via the **`-300..+300 ms`** offset slider and auto-sync suggestion.
   - Always check `track.getTimestamp(timestamp) == true`, `timestamp.framePosition >= 0`, `ageMs in 0.0..100.0`, and cross-check `|presentedMs - headMs| <= 300.0` before trusting the timestamp; otherwise fall back to `playbackHeadPosition`.
   - Keep native clock lerp gain gentle (`0.18`, hard snap `28 ms`) and poll every **4 frames** (15 IPC/s @ 60 Hz, 30/s @ 120 Hz) to avoid micro-jumps and UI-thread IPC churn.
-- **Lifecycle:** `GameScreen` implements `WidgetsBindingObserver` and auto-pauses active gameplay on `paused`/`hidden` without canceling `BackgroundSongService` jobs.
+- **Lifecycle & Audio Focus:**
+  - `NativeRhythmAudio.kt` requests `AudioFocusRequest` (`AUDIOFOCUS_GAIN`, API 26+ with legacy fallback) on play/resume, abandons focus on stop/release, and emits `onAudioFocusLost` so `GameScreen` auto-pauses cleanly on phone calls, alarms, or other media apps.
+  - `GameScreen` implements `WidgetsBindingObserver` and auto-pauses active gameplay on `paused`/`hidden` without canceling `BackgroundSongService` jobs.

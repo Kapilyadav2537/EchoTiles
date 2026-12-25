@@ -407,4 +407,37 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get queuedInBackground => 'Preparazione in background...';
+
+  @override
+  String get tapToCalibrate => 'TOCCA PER CALIBRARE';
+
+  @override
+  String get calibrationTitle => 'SINCRONIA AUDIO';
+
+  @override
+  String get calibrationHint =>
+      'Tocca il pad quando l\'anello raggiunge il centro (120 BPM).';
+
+  @override
+  String calibrationSaved(String offset) {
+    return 'Offset stimato: ${offset}ms';
+  }
+
+  @override
+  String calibrationProgress(int current, int total) {
+    return 'Tocca a ritmo: $current/$total';
+  }
+
+  @override
+  String get bluetoothWarning =>
+      'Gli auricolari Bluetooth aggiungono spesso 150–300ms di ritardo. Usa altoparlanti/cavo o calibra.';
+
+  @override
+  String get calibrationTapPad => 'TOCCA A RITMO';
+
+  @override
+  String get calibrationSaveOffset => 'SALVA OFFSET';
+
+  @override
+  String get calibrationRetry => 'RICALIBRA';
 }
