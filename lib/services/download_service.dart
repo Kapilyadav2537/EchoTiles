@@ -453,14 +453,33 @@ class DownloadService {
       final finalFile = File('${targetDir.path}/$videoId.$ext');
       partFile = File('${targetDir.path}/$videoId.$ext.part');
 
-      if (await partFile.exists()) {
-        await partFile.delete();
+      // Resume from existing `.part` bytes if a prior download was interrupted!
+      int resumeFrom = 0;
+      if (!forceRefreshUrl && await partFile.exists()) {
+        final existingLen = (await partFile.stat()).size;
+        final expectedTotal = first.totalBytes ?? streamInfo.contentLength ?? 0;
+        if (existingLen > 0 &&
+            expectedTotal > 0 &&
+            existingLen < expectedTotal &&
+            existingLen >= first.bytes.length) {
+          resumeFrom = existingLen;
+        }
       }
 
       final totalBytes = first.totalBytes ?? streamInfo.contentLength ?? 0;
-      final sink = partFile.openWrite();
-      sink.add(first.bytes);
-      int received = first.bytes.length;
+      late final IOSink sink;
+      int received;
+      if (resumeFrom > 0) {
+        sink = partFile.openWrite(mode: FileMode.append);
+        received = resumeFrom;
+      } else {
+        if (await partFile.exists()) {
+          await partFile.delete();
+        }
+        sink = partFile.openWrite();
+        sink.add(first.bytes);
+        received = first.bytes.length;
+      }
 
       if (totalBytes > 0) {
         final pct = (received / totalBytes).clamp(0.02, 0.99);
@@ -553,7 +572,9 @@ class DownloadService {
       return finalFile.path;
     } catch (e) {
       if (savePermanent) _setProgress(videoId, null);
-      if (partFile != null) {
+      // Keep partial `.part` bytes on transient errors so retry resumes seamlessly;
+      // only discard when explicitly forcing a fresh URL or file is too tiny.
+      if (partFile != null && forceRefreshUrl) {
         try {
           if (await partFile.exists()) await partFile.delete();
         } catch (_) {}

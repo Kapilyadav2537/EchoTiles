@@ -51,6 +51,7 @@ class NativeRhythmAudio(
     @Volatile private var isPaused = false
     @Volatile private var seekOffsetFrames: Long = 0L
     @Volatile private var audioTrack: AudioTrack? = null
+    @Volatile private var clickTrack: AudioTrack? = null
     @Volatile private var playbackThread: Thread? = null
     private val stopRequested = AtomicBoolean(false)
     private val timestamp = AudioTimestamp()
@@ -184,8 +185,57 @@ class NativeRhythmAudio(
         }
     }
 
+    /**
+     * Plays an uncompressed 16-bit PCM woodblock ping (~22 ms @ 44.1 kHz) from
+     * an in-memory `MODE_STATIC` low-latency AudioTrack (`USAGE_GAME`) — zero
+     * MP3/AAC encoder priming delay and zero disk I/O for accurate sync calibration.
+     */
+    fun playClick() {
+        try {
+            var ct = clickTrack
+            if (ct == null || ct.state != AudioTrack.STATE_INITIALIZED) {
+                val sr = 44100
+                val n = (sr * 0.022).toInt()
+                val pcm = ShortArray(n) { i ->
+                    val t = i.toDouble() / sr
+                    val env = kotlin.math.exp(-t * 165.0)
+                    val s = kotlin.math.sin(2.0 * Math.PI * 1050.0 * t) * 0.72 +
+                        kotlin.math.sin(2.0 * Math.PI * 2100.0 * t) * 0.28
+                    (s * env * 28000.0).toInt().coerceIn(-32768, 32767).toShort()
+                }
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val fmt = AudioFormat.Builder()
+                    .setSampleRate(sr)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+                val builder = AudioTrack.Builder()
+                    .setAudioAttributes(attrs)
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                }
+                ct = builder.build()
+                ct.write(pcm, 0, pcm.size)
+                clickTrack = ct
+            }
+            ct.stop()
+            ct.reloadStaticData()
+            ct.play()
+        } catch (_: Exception) {}
+    }
+
     fun release() {
         stop()
+        try {
+            clickTrack?.release()
+        } catch (_: Exception) {}
+        clickTrack = null
         preparedPath = null
     }
 

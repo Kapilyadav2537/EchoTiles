@@ -5,20 +5,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/app_theme.dart';
+import '../services/audio_service.dart';
 import '../services/haptics.dart';
 import '../services/storage_service.dart';
 
-/// Computes a robust trimmed-mean audio/touch offset from signed tap errors
-/// (in ms), discarding the single earliest & latest outliers when `>= 5` taps
-/// are recorded, rounded to the nearest `5 ms` and clamped to `-300..+300 ms`.
-int computeCalibratedOffsetMs(List<int> signedSamplesMs) {
+/// Computes a robust **median** audio/touch offset from signed tap errors
+/// (in ms), discarding the first [warmupTaps] count-in taps when enough
+/// samples are collected, rounded to the nearest `5 ms`, clamped to `-300..+300 ms`.
+int computeCalibratedOffsetMs(
+  List<int> signedSamplesMs, {
+  int warmupTaps = 0,
+}) {
   if (signedSamplesMs.isEmpty) return 0;
-  final sorted = List<int>.from(signedSamplesMs)..sort();
-  final trimmed = sorted.length >= 5
-      ? sorted.sublist(1, sorted.length - 1)
-      : sorted;
-  final mean = trimmed.reduce((a, b) => a + b) / trimmed.length;
-  return ((mean / 5.0).round() * 5).clamp(-300, 300);
+  final usable = (warmupTaps > 0 && signedSamplesMs.length > warmupTaps)
+      ? signedSamplesMs.sublist(warmupTaps)
+      : signedSamplesMs;
+  final sorted = List<int>.from(usable)..sort();
+  final mid = sorted.length ~/ 2;
+  final median = sorted.length.isOdd
+      ? sorted[mid].toDouble()
+      : (sorted[mid - 1] + sorted[mid]) / 2.0;
+  return ((median / 5.0).round() * 5).clamp(-300, 300);
 }
 
 /// Interactive Tap-to-Sync visual + haptic calibrator (120 BPM metronome).
@@ -37,7 +44,8 @@ class CalibrationScreen extends StatefulWidget {
 
 class _CalibrationScreenState extends State<CalibrationScreen>
     with SingleTickerProviderStateMixin {
-  static const int _targetTaps = 8;
+  static const int _warmupTaps = 2;
+  static const int _targetTaps = 12; // 2 count-in + 10 measured median taps!
   static const double _beatMs = 500.0; // 120 BPM
 
   late Ticker _ticker;
@@ -65,6 +73,7 @@ class _CalibrationScreenState extends State<CalibrationScreen>
       _lastBeatIdx = beatIdx;
       _beatPulse = 1.0;
       if (!_done) {
+        AudioService.instance.playCalibrationClick();
         Haptics.light();
       }
     }
@@ -88,7 +97,10 @@ class _CalibrationScreenState extends State<CalibrationScreen>
 
     if (_samplesMs.length >= _targetTaps) {
       _done = true;
-      _computedOffset = computeCalibratedOffsetMs(_samplesMs);
+      _computedOffset = computeCalibratedOffsetMs(
+        _samplesMs,
+        warmupTaps: _warmupTaps,
+      );
     }
     setState(() {});
   }

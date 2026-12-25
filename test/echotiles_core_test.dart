@@ -549,12 +549,20 @@ void main() {
       );
     });
 
-    test('computeCalibratedOffsetMs trims outliers, rounds to 5ms, and clamps', () {
+    test('computeCalibratedOffsetMs discards warmup taps, uses median, rounds to 5ms, and clamps', () {
       expect(computeCalibratedOffsetMs(const []), 0);
-      // Outlier +240 and -100 trimmed out -> mean of [118, 120, 122, 124, 120, 119] ≈ 120.5 -> 120ms
+      // 2 warmup taps (+240, -180) discarded; median of [118, 120, 122, 124, 120, 119] = 120ms
       expect(
-        computeCalibratedOffsetMs(const [-100, 118, 120, 122, 124, 120, 119, 240]),
+        computeCalibratedOffsetMs(
+          const [240, -180, 118, 120, 122, 124, 120, 119],
+          warmupTaps: 2,
+        ),
         120,
+      );
+      // Single spike in measured taps does not skew median
+      expect(
+        computeCalibratedOffsetMs(const [10, 12, 14, 12, 290]),
+        10,
       );
       // Clamps strictly to -300..+300ms for Bluetooth range
       expect(computeCalibratedOffsetMs(const [500, 500, 500, 500, 500]), 300);

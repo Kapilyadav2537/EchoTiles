@@ -68,9 +68,7 @@ object AudioMirEngine {
     const val BAND_HIHAT = 3
     const val BAND_BASS = 4
 
-    private val hannWindow = FloatArray(FFT_SIZE) { i ->
-        (0.5 * (1.0 - cos(2.0 * PI * i / (FFT_SIZE - 1)))).toFloat()
-    }
+    private val hannWindow = AudioMirCore.hannWindow(FFT_SIZE)
 
     private val bitReverse = IntArray(FFT_SIZE).also { table ->
         val bits = 10 // log2(1024)
@@ -88,57 +86,14 @@ object AudioMirEngine {
     private val cosTable = FloatArray(HALF_FFT) { k -> cos(-2.0 * PI * k / FFT_SIZE).toFloat() }
     private val sinTable = FloatArray(HALF_FFT) { k -> sin(-2.0 * PI * k / FFT_SIZE).toFloat() }
 
-    // Log-spaced filterbank deduplicated to unique (lo, hi) FFT bin ranges
-    // (at 22,050 Hz / 512 FFT, bin spacing is 43.07 Hz — avoids oversampling
-    // 6 low-frequency bins into 13 duplicate bands and skewing vertical HPSS!).
-    private val bandLo: IntArray
-    private val bandHi: IntArray
-    private val bandCenterHz: FloatArray
-    private val NUM_BANDS: Int
-
-    // Band ranges for instrument mapping inside the unique bands (computed dynamically below)
-    private var kickEndBand = 3    // ~43 – 145 Hz (unique bins)
-    private var bassEndBand = 6    // ~145 – 290 Hz
-    private var melodyEndBand = 20 // ~290 – 3600 Hz
-    // hi-hat = melodyEndBand .. NUM_BANDS - 1 (~3600 – 10500 Hz)
-
-    init {
-        val fMin = 35.0
-        val fMax = 10500.0
-        val hzPerBin = ANALYSIS_SR.toDouble() / FFT_SIZE
-        val logMin = ln(fMin)
-        val logMax = ln(fMax)
-        val loList = ArrayList<Int>(36)
-        val hiList = ArrayList<Int>(36)
-        val fcList = ArrayList<Float>(36)
-        var prevLo = -1
-        var prevHi = -1
-        val targetBands = 36
-        for (b in 0 until targetBands) {
-            val f0 = exp(logMin + (logMax - logMin) * b / targetBands)
-            val f1 = exp(logMin + (logMax - logMin) * (b + 1) / targetBands)
-            val lo = (f0 / hzPerBin).roundToInt().coerceIn(1, HALF_FFT - 2)
-            val hi = max(lo + 1, (f1 / hzPerBin).roundToInt().coerceIn(2, HALF_FFT - 1))
-            if (lo == prevLo && hi == prevHi) continue
-            prevLo = lo
-            prevHi = hi
-            val fc = sqrt((lo * hzPerBin) * (hi * hzPerBin))
-            loList.add(lo)
-            hiList.add(hi)
-            fcList.add(fc.toFloat())
-            val idx = loList.size
-            if (fc <= 145.0) kickEndBand = idx
-            if (fc <= 290.0) bassEndBand = idx
-            if (fc <= 3600.0) melodyEndBand = idx
-        }
-        NUM_BANDS = loList.size
-        bandLo = loList.toIntArray()
-        bandHi = hiList.toIntArray()
-        bandCenterHz = fcList.toFloatArray()
-        kickEndBand = kickEndBand.coerceIn(2, max(2, NUM_BANDS / 4))
-        bassEndBand = bassEndBand.coerceIn(kickEndBand + 1, max(kickEndBand + 1, NUM_BANDS / 2))
-        melodyEndBand = melodyEndBand.coerceIn(bassEndBand + 2, max(bassEndBand + 2, NUM_BANDS - 3))
-    }
+    private val logBands = AudioMirCore.buildUniqueLogBands(ANALYSIS_SR, FFT_SIZE)
+    private val bandLo = logBands.bandLo
+    private val bandHi = logBands.bandHi
+    private val bandCenterHz = logBands.bandCenterHz
+    private val NUM_BANDS = logBands.count
+    private val kickEndBand = logBands.kickEndBand
+    private val bassEndBand = logBands.bassEndBand
+    private val melodyEndBand = logBands.melodyEndBand
 
     private fun fftInPlace(re: FloatArray, im: FloatArray) {
         for (i in 0 until FFT_SIZE) {
@@ -783,220 +738,26 @@ object AudioMirEngine {
         return ((sum / (end - frame - 3)) / peak).toFloat().coerceIn(0f, 1f)
     }
 
-    private data class TempoResult(val bpm: Double, val periodFrames: Double, val confidence: Float)
+    private fun estimateTempo(odf: FloatArray, frameMs: Double) =
+        AudioMirCore.estimateTempo(odf, frameMs)
 
-    private fun estimateTempo(odf: FloatArray, frameMs: Double): TempoResult {
-        val n = odf.size
-        val minBpm = 62.0
-        val maxBpm = 196.0
-        val minLag = max(8, (60000.0 / (maxBpm * frameMs)).roundToInt())
-        val maxLag = min(n / 3, (60000.0 / (minBpm * frameMs)).roundToInt())
-        if (maxLag <= minLag + 4) {
-            return TempoResult(120.0, 60000.0 / (120.0 * frameMs), 0.2f)
-        }
+    private fun trackBeatsEllisDP(odf: FloatArray, periodFrames: Double, lambda: Double) =
+        AudioMirCore.trackBeatsEllisDP(odf, periodFrames, lambda)
 
-        // Analyze highest-energy 55-second window (avoids quiet intros/outros!)
-        val segLen = min(n, (55_000.0 / frameMs).roundToInt())
-        var segStart = 0
-        if (n > segLen) {
-            var winSum = 0.0
-            for (i in 0 until segLen) winSum += odf[i]
-            var bestWin = winSum
-            for (i in segLen until n) {
-                winSum += odf[i] - odf[i - segLen]
-                if (winSum > bestWin) {
-                    bestWin = winSum
-                    segStart = i - segLen + 1
-                }
-            }
-        }
-        val segEnd = segStart + segLen
+    private fun medianInPlace(a: FloatArray, len: Int) =
+        AudioMirCore.medianInPlace(a, len)
 
-        var mean = 0.0
-        for (i in segStart until segEnd) mean += odf[i]
-        mean /= segLen
-        val z = FloatArray(segLen) { (odf[segStart + it] - mean).toFloat() }
+    private fun gaussianSmooth(input: FloatArray, sigma: Double) =
+        AudioMirCore.gaussianSmooth(input, sigma)
 
-        val acLimit = min(segLen / 2, maxLag * 2 + 2)
-        // Step by 2 frames inside autocorrelation sum (~2x faster with full tempo precision)
-        val ac = DoubleArray(acLimit + 1)
-        for (lag in minLag..acLimit) {
-            var sum = 0.0
-            val count = segLen - lag
-            if (count <= 0) continue
-            var i = 0
-            var samples = 0
-            while (i < count) {
-                sum += z[i] * z[i + lag]
-                samples++
-                i += 2
-            }
-            ac[lag] = sum / max(1, samples)
-        }
+    private fun robustNormalize(arr: FloatArray) =
+        AudioMirCore.robustNormalize(arr)
 
-        val scores = DoubleArray(maxLag + 1)
-        var bestLag = minLag
-        var bestScore = -1e9
-        var secondScore = -1e9
-        val priorCenter = 120.0
-        val priorSigmaOct = 0.85
+    private fun normalizePeak(arr: FloatArray) =
+        AudioMirCore.normalizePeak(arr)
 
-        for (lag in minLag..maxLag) {
-            val candBpm = 60000.0 / (lag * frameMs)
-            val logDist = ln(candBpm / priorCenter) / ln(2.0)
-            val prior = exp(-0.5 * (logDist / priorSigmaOct) * (logDist / priorSigmaOct))
-
-            val s1 = ac[lag]
-            val l2 = lag * 2
-            val s2 = if (l2 <= acLimit) ac[l2] else 0.0
-            val lh = lag / 2
-            val sh = if (lh >= minLag && lh <= acLimit) ac[lh] else 0.0
-            val comb = (s1 + 0.45 * s2 + 0.22 * sh) * prior
-            scores[lag] = comb
-
-            if (comb > bestScore) {
-                secondScore = bestScore
-                bestScore = comb
-                bestLag = lag
-            } else if (comb > secondScore && abs(lag - bestLag) > 6) {
-                secondScore = comb
-            }
-        }
-
-        var refinedLag = bestLag.toDouble()
-        if (bestLag > minLag && bestLag < maxLag) {
-            val y0 = scores[bestLag - 1]
-            val y1 = scores[bestLag]
-            val y2 = scores[bestLag + 1]
-            val denom = y0 - 2.0 * y1 + y2
-            if (abs(denom) > 1e-9) {
-                refinedLag += (0.5 * (y0 - y2) / denom).coerceIn(-0.5, 0.5)
-            }
-        }
-
-        val bpm = (60000.0 / (refinedLag * frameMs)).coerceIn(minBpm, maxBpm)
-        val conf = if (bestScore > 1e-6) {
-            ((bestScore - max(0.0, secondScore * 0.5)) / bestScore).coerceIn(0.1, 1.0).toFloat()
-        } else {
-            0.25f
-        }
-        return TempoResult(bpm, refinedLag, conf)
-    }
-
-    private fun trackBeatsEllisDP(odf: FloatArray, periodFrames: Double, lambda: Double): List<Int> {
-        val n = odf.size
-        val tau = max(8.0, periodFrames)
-        val minStep = max(4, (tau * 0.65).roundToInt())
-        val maxStep = min(n - 1, (tau * 1.48).roundToInt())
-        if (n <= maxStep + 4) return emptyList()
-
-        val penalty = DoubleArray(maxStep + 1)
-        for (d in minStep..maxStep) {
-            val lr = ln(d / tau) / ln(2.0)
-            penalty[d] = lambda * lr * lr
-        }
-
-        val dp = DoubleArray(n)
-        val back = IntArray(n) { -1 }
-
-        for (t in 0 until n) {
-            var bestPrevScore = 0.0
-            var bestPrev = -1
-            val endD = min(maxStep, t)
-            for (d in minStep..endD) {
-                val cand = dp[t - d] - penalty[d]
-                if (bestPrev == -1 || cand > bestPrevScore) {
-                    bestPrevScore = cand
-                    bestPrev = t - d
-                }
-            }
-            dp[t] = odf[t] + (if (bestPrev >= 0 && bestPrevScore > 0.0) bestPrevScore else 0.0)
-            back[t] = if (bestPrev >= 0 && bestPrevScore > 0.0) bestPrev else -1
-        }
-
-        val tailStart = max(0, n - (tau * 2.5).roundToInt())
-        var cur = tailStart
-        var bestTail = dp[tailStart]
-        for (t in tailStart + 1 until n) {
-            if (dp[t] > bestTail) {
-                bestTail = dp[t]
-                cur = t
-            }
-        }
-
-        val reversed = ArrayList<Int>((n / tau).toInt() + 16)
-        while (cur >= 0) {
-            reversed.add(cur)
-            cur = back[cur]
-        }
-        reversed.reverse()
-        return reversed
-    }
-
-    /** Fast zero-allocation insertion-sort median for small odd HPSS windows. */
-    private fun medianInPlace(a: FloatArray, len: Int): Float {
-        for (i in 1 until len) {
-            val v = a[i]
-            var j = i - 1
-            while (j >= 0 && a[j] > v) {
-                a[j + 1] = a[j]
-                j--
-            }
-            a[j + 1] = v
-        }
-        return a[len ushr 1]
-    }
-
-    private fun gaussianSmooth(input: FloatArray, sigma: Double): FloatArray {
-        val radius = max(1, (sigma * 2.5).roundToInt())
-        val kernel = FloatArray(radius * 2 + 1)
-        var kSum = 0.0
-        for (i in -radius..radius) {
-            val w = exp(-0.5 * (i / sigma) * (i / sigma))
-            kernel[i + radius] = w.toFloat()
-            kSum += w
-        }
-        val norm = kSum.toFloat()
-        for (i in kernel.indices) kernel[i] /= norm
-
-        val out = FloatArray(input.size)
-        for (i in input.indices) {
-            var acc = 0f
-            for (k in -radius..radius) {
-                acc += input[(i + k).coerceIn(0, input.size - 1)] * kernel[k + radius]
-            }
-            out[i] = acc
-        }
-        return out
-    }
-
-    private fun robustNormalize(arr: FloatArray): FloatArray {
-        if (arr.isEmpty()) return arr
-        val p98 = percentile(arr, 0.985f)
-        val scale = if (p98 > 1e-6f) p98 else 1f
-        return FloatArray(arr.size) { (arr[it] / scale).coerceIn(0f, 1.5f) }
-    }
-
-    private fun normalizePeak(arr: FloatArray): FloatArray {
-        var mx = 1e-6f
-        for (v in arr) if (v > mx) mx = v
-        return FloatArray(arr.size) { (arr[it] / mx).coerceIn(0f, 1f) }
-    }
-
-    private fun percentile(arr: FloatArray, p: Float): Float {
-        if (arr.isEmpty()) return 0f
-        val step = max(1, arr.size / 1024)
-        val sample = FloatArray((arr.size + step - 1) / step)
-        var idx = 0
-        var i = 0
-        while (i < arr.size && idx < sample.size) {
-            sample[idx++] = arr[i]
-            i += step
-        }
-        val trimmed = if (idx == sample.size) sample else sample.copyOf(idx)
-        trimmed.sort()
-        return trimmed[((trimmed.size - 1) * p).roundToInt().coerceIn(0, trimmed.size - 1)]
-    }
+    private fun percentile(arr: FloatArray, p: Float) =
+        AudioMirCore.percentile(arr, p)
 
     private fun emptyResult(durationMs: Int): Map<String, Any> = mapOf(
         "durationMs" to durationMs,

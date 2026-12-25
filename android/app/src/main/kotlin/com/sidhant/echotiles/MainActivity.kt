@@ -112,6 +112,10 @@ class MainActivity : FlutterActivity() {
                 "getDurationMs" -> {
                     result.success(player.getDurationMs())
                 }
+                "playCalibrationClick" -> {
+                    player.playClick()
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

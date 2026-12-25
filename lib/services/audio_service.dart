@@ -296,6 +296,15 @@ class AudioService {
     }
   }
 
+  /// Plays a zero-priming-delay uncompressed PCM woodblock click on Android
+  /// (`AudioTrack.MODE_STATIC`) for accurate audio/Bluetooth sync calibration.
+  Future<void> playCalibrationClick() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _nativeChannel.invokeMethod('playCalibrationClick');
+    } catch (_) {}
+  }
+
   Future<void> dispose() async {
     await stopSong(clearPrepared: true);
     await _completeController.close();

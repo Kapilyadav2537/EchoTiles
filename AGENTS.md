@@ -12,7 +12,7 @@ Echo Tiles is a Flutter (`3.50+`, Dart `3.14+`) + native Android Kotlin rhythm g
    - Never combine `&range=` query param with an HTTP `Range:` header (YouTube slices twice and returns `HTTP 416`). Use the `Range: bytes=start-end` header only (1 MB chunks, 2 concurrent).
    - Never call `plain GET` without `Range:` for full downloads (YouTube throttles it to ~31 KB/s).
 4. **Always keep `flutter analyze` at zero issues.** Use `package:cupertino_ui/cupertino_ui.dart` for `GlobalCupertinoLocalizations` (deprecated in `flutter_localizations` after `v3.47.0-0.0.pre`).
-5. **Run all verification checks before completing code changes:** `flutter gen-l10n`, `flutter analyze`, `flutter test`, and `:app:compileDebugKotlin` (or `flutter build apk --debug`) when modifying Kotlin/Android.
+5. **Run all verification checks before completing code changes:** `flutter gen-l10n`, `flutter analyze`, `flutter test`, and `./gradlew :app:testDebugUnitTest` (plus `flutter build apk --debug`) when modifying Kotlin/Android.
 6. **Keep docs synchronized with code.** Update the scoped file under `.agents/rules/` whenever changing DSP constants, Android FGS/audio behavior, caching lifecycle, or game-logic contracts.
 
 ## Game-Logic Contracts
