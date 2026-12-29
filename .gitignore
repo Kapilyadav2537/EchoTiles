@@ -65,3 +65,16 @@ app.*.map.json
 
 .env
 .env.*
+
+.env
+.env.*
+!.env.example
+.dev.vars
+__pycache__/
+node_modules/
+.venv/
+*.sqlite*
+*.pem
+*.key
+output/
+screenshots/

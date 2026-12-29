@@ -30,3 +30,9 @@ flutter build apk --debug
 ## License
 
 GPL v3
+
+
+## Development resources
+
+- [Contribution guide](CONTRIBUTING.md)
+- [Project roadmap](ROADMAP.md)
